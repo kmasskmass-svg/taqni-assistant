@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساعد تقني</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ===================== الشريط الجانبي ===================== -->
+  <aside class="side">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="7" width="34" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10 25 L17 17 L22 21 L30 12" fill="none" stroke="#E3A52B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 35h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <div>
+        <h1>مساعد تقني</h1>
+        <p>أداة المدرب لمنصة تقني</p>
+      </div>
+    </div>
+
+    <section class="conn">
+      <ul class="lights">
+        <li data-k="browser"><i></i>المتصفح</li>
+        <li data-k="session"><i></i>جلسة الدخول</li>
+        <li data-k="token"><i></i>رمز القراءة</li>
+      </ul>
+      <p class="who" id="who"></p>
+      <button class="btn btn-amber" id="btnConnect">اتصال بالمنصة</button>
+      <p class="hint" id="connHint">يفتح متصفحًا تسجّل فيه الدخول بنفسك، ثم يقرأ مقرراتك.</p>
+    </section>
+
+    <section class="courses">
+      <h2>شعبي</h2>
+      <div id="courseList" class="course-list"><p class="empty">اتصل بالمنصة لتظهر شعبك هنا.</p></div>
+    </section>
+
+    <footer class="side-foot">
+      <span id="demoTag" class="demo-tag" hidden>وضع العرض: لا اتصال حقيقي بالمنصة</span>
+    </footer>
+  </aside>
+
+  <!-- ===================== المساحة الرئيسية ===================== -->
+  <main class="main">
+    <header class="course-head">
+      <p class="course-kicker" id="courseKicker">لم تُختر شعبة</p>
+      <h2 id="courseTitle">اختر شعبة من القائمة</h2>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab active" data-tab="quiz">اختبار جديد</button>
+      <button role="tab" class="tab" data-tab="assign">واجب جديد</button>
+      <button role="tab" class="tab" data-tab="grades">الدرجات والأسماء</button>
+      <button role="tab" class="tab" data-tab="bag">من الحقيبة التدريبية</button>
+    </nav>
+
+    <!-- ---------- الاختبار ---------- -->
+    <section class="panel active" id="tab-quiz">
+      <ol class="flow">
+        <li class="stage" id="stQuestions">
+          <div class="stage-head"><span class="num">١</span><h3>الأسئلة</h3><span class="stage-sum" id="qSummary"></span></div>
+          <div class="stage-body">
+            <div class="source-switch">
+              <button class="chip active" data-src="file">من ملف Word</button>
+              <button class="chip" data-src="text">لصق نص</button>
+              <a class="link" href="/api/template">تنزيل نموذج Word للأسئلة</a>
+            </div>
+            <label class="drop" id="drop">
+              <input type="file" id="fileInput" accept=".docx">
+              <strong>اسحب ملف الأسئلة إلى هنا</strong>
+              <span>أو اضغط لاختياره (‎.docx)</span>
+            </label>
+            <div class="paste" id="paste" hidden>
+              <textarea id="pasteText" rows="9" placeholder="1- نص السؤال&#10;أ- خيار   ب- خيار ✓   ج- خيار   د- خيار&#10;2- عبارة صح أو خطأ. ← صح"></textarea>
+              <button class="btn btn-ghost" id="btnParseText">قراءة الأسئلة</button>
+            </div>
+            <div id="parseIssues" class="notes"></div>
+            <div class="keybar" id="keybar" hidden>
+              <span>اضغط على الخيار الصحيح لتحديده. الأسئلة بلا إجابة مؤشَّرة بالأحمر.</span>
+              <label class="inline">درجة كل سؤال <input type="number" id="markAll" min="0.25" step="0.25" value="1"></label>
+            </div>
+            <ol class="qlist" id="qlist"></ol>
+          </div>
+        </li>
+
+        <li class="stage" id="stSettings">
+          <div class="stage-head"><span class="num">٢</span><h3>الإعدادات</h3></div>
+          <div class="stage-body grid">
+            <label class="f wide">اسم الاختبار<input id="qName" placeholder="اختبار قصير - الوحدة الثانية"></label>
+            <label class="f">القسم في صفحة المقرر<select id="qSection"><option value="">اختر شعبة أولًا</option></select></label>
+            <label class="f">يفتح<input type="datetime-local" id="qOpen"></label>
+            <label class="f">يغلق<input type="datetime-local" id="qClose"></label>
+            <label class="f">المدة بالدقائق<input type="number" id="qMinutes" min="1" value="60"></label>
+            <label class="f">عدد المحاولات<select id="qAttempts"><option value="1">محاولة واحدة</option><option>2</option><option>3</option><option value="0">غير محدود</option></select></label>
+            <label class="f" id="gmWrap" hidden>الدرجة المحتسبة<select id="qGradeMethod"><option value="1">أعلى درجة</option><option value="2">المتوسط</option><option value="3">المحاولة الأولى</option><option value="4">المحاولة الأخيرة</option></select></label>
+            <label class="f">الدرجة النهائية<input type="number" id="qMax" min="1" step="0.5" value="10"></label>
+            <label class="f">درجة النجاح<input type="number" id="qPass" min="0" step="0.5" placeholder="بلا حد"></label>
+            <div class="toggles wide">
+              <label class="tog"><input type="checkbox" id="qShuffleQ" checked><span>خلط ترتيب الأسئلة</span></label>
+              <label class="tog"><input type="checkbox" id="qShuffleA" checked><span>خلط ترتيب الخيارات</span></label>
+              <label class="tog"><input type="checkbox" id="qSEB"><span>المتصفح الآمن (SEB)</span></label>
+            </div>
+          </div>
+        </li>
+
+        <li class="stage" id="stReview">
+          <div class="stage-head"><span class="num">٣</span><h3>المراجعة والإنشاء</h3></div>
+          <div class="stage-body">
+            <ul class="checks" id="checks"></ul>
+            <label class="confirm"><input type="checkbox" id="qConfirm"><span id="confirmText">تأكدت أن هذه الأسئلة من مادة الشعبة المختارة.</span></label>
+            <div class="actions">
+              <button class="btn btn-primary" id="btnQuiz" disabled>إنشاء الاختبار مخفيًّا</button>
+              <span class="hint">يبقى مخفيًّا عن المتدربين حتى تراجعه وتظهره.</span>
+            </div>
+            <div class="result" id="quizResult" hidden></div>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ---------- الواجب ---------- -->
+    <section class="panel" id="tab-assign">
+      <p class="note-exp">رفع الواجبات مبني على دليل المنصة ولم يُجرَّب بعد على حسابك. بعد الإنشاء تعرض الأداة الإعدادات كما حفظتها المنصة لتتأكد منها.</p>
+      <div class="grid card">
+        <label class="f wide">عنوان الواجب<input id="aName" placeholder="الواجب الثالث – الحلقات التكرارية"></label>
+        <label class="f">القسم في صفحة المقرر<select id="aSection"><option value="">اختر شعبة أولًا</option></select></label>
+        <label class="f">الدرجة القصوى<input type="number" id="aMax" min="1" value="10"></label>
+        <label class="f wide">الوصف (يظهر في صفحة المقرر)<textarea id="aIntro" rows="2"></textarea></label>
+        <label class="f wide">تعليمات الواجب<textarea id="aInstr" rows="4"></textarea></label>
+        <label class="f">يُسمح بالتسليم من<input type="datetime-local" id="aOpen"></label>
+        <label class="f">آخر موعد للتسليم<input type="datetime-local" id="aDue"></label>
+        <label class="f">يُغلق التسليم نهائيًّا (اختياري)<input type="datetime-local" id="aCutoff"></label>
+        <label class="f">درجة النجاح<input type="number" id="aPass" min="0" placeholder="بلا حد"></label>
+        <label class="f">عدد الملفات المسموح<input type="number" id="aFiles" min="1" value="1"></label>
+        <label class="f">محاولات التسليم<select id="aAttempts"><option value="1">مرة واحدة</option><option>2</option><option>3</option></select></label>
+        <div class="toggles wide">
+          <label class="tog"><input type="checkbox" id="aAllowFile" checked><span>تسليم ملف</span></label>
+          <label class="tog"><input type="checkbox" id="aAllowText"><span>نص مباشر</span></label>
+          <label class="tog"><input type="checkbox" id="aVisible"><span>إظهاره للمتدربين فور إنشائه</span></label>
+        </div>
+        <label class="drop small wide" id="aDrop">
+          <input type="file" id="aFilesInput" multiple>
+          <strong>مرفقات الواجب (اختياري)</strong>
+          <span id="aFilesList">اسحب الملفات هنا أو اضغط لاختيارها</span>
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btnAssign" disabled>إنشاء الواجب</button>
+      </div>
+      <div class="result" id="assignResult" hidden></div>
+    </section>
+
+    <!-- ---------- الدرجات ---------- -->
+    <section class="panel" id="tab-grades">
+      <div class="card">
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="gmode" value="grades" checked><span>الدرجات مع الأسماء</span></label>
+          <label><input type="radio" name="gmode" value="names"><span>الأسماء فقط</span></label>
+        </div>
+        <p class="hint">اختر الشعب. كل شعبة تصير ورقة مستقلة في ملف Excel واحد، من اليمين لليسار.</p>
+        <div class="pick" id="gradePick"><p class="empty">اتصل بالمنصة أولًا.</p></div>
+        <div class="actions">
+          <button class="btn btn-primary" id="btnGrades" disabled>تنزيل ملف Excel</button>
+          <span class="hint" id="outDir"></span>
+        </div>
+      </div>
+      <div class="result" id="gradesResult" hidden></div>
+    </section>
+    <!-- ---------- الحقيبة التدريبية ---------- -->
+    <section class="panel" id="tab-bag">
+      <div class="card">
+        <h3 class="bag-h">أسئلة جاهزة من الحقيبة التدريبية</h3>
+        <p class="hint">استخراج الأسئلة من الحقيبة يحتاج Claude ليقرأ المحتوى ويحدد الإجابات، فهو في صفحة «مساعد تقني» على claude.ai، وتعود منها بملف تسحبه هنا.</p>
+        <ol class="bag-steps">
+          <li>افتح صفحة المستخرج، وارفع الحقيبة (PDF أو Word أو PowerPoint)، واختر الوحدة وعدد الأسئلة.</li>
+          <li>راجع الأسئلة واضغط «تحقق من الإجابات»، ثم نزّل <b>نسخة المدرب (Word)</b>.</li>
+          <li>عد إلى هنا واسحب نسخة المدرب في تبويب «اختبار جديد»، وتكمل الأداة الإنشاء على المنصة.</li>
+        </ol>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://claude.ai/artifact/SmgC7s7tR7FkRAGzocaMPw" target="_blank" rel="noopener">فتح مستخرج الأسئلة</a>
+          <button class="btn btn-ghost" id="haveTeacher">لدي نسخة المدرب، انتقل إلى «اختبار جديد»</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== سجل العمل ===================== -->
+  <aside class="log">
+    <div class="log-head">
+      <h2>سجل العمل</h2>
+      <span class="busy" id="busy" hidden>يعمل الآن</span>
+    </div>
+    <ol class="log-list" id="log"></ol>
+    <p class="log-empty" id="logEmpty">هنا تظهر كل خطوة تنفّذها الأداة على المنصة، لحظة بلحظة.</p>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

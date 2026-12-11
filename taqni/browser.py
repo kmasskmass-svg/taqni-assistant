@@ -1,0 +1,410 @@
+"""العمل على منصة تقني عبر متصفح حقيقي (Playwright).
+
+كل الخطوات هنا مأخوذة من تجربة فعلية ناجحة على المنصة (11-12-2026):
+إنشاء الاختبار من نموذج modedit، استيراد Moodle XML عبر منطقة المسودة،
+إضافة الأسئلة من بنك الأسئلة، ضبط الدرجة الإجمالية والخلط، ثم التحقق.
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+from typing import Callable
+
+from playwright.sync_api import TimeoutError as PWTimeout
+from playwright.sync_api import sync_playwright
+
+from .mobile_api import MobileAPI
+
+Log = Callable[[str, str], None]  # (level, message)
+
+
+class PlatformError(Exception):
+    pass
+
+
+class TaqniBrowser:
+    def __init__(self, site: str, profile_dir: Path, log: Log, channel: str | None = None):
+        self.site = site.rstrip("/")
+        self.profile_dir = Path(profile_dir)
+        self.log = log
+        self.channel = channel
+        self._pw = None
+        self.ctx = None
+        self.page = None
+
+    # ================================================================ lifecycle
+    def start(self):
+        if self.ctx:
+            return
+        self.profile_dir.mkdir(parents=True, exist_ok=True)
+        self._pw = sync_playwright().start()
+        last_err = None
+        channels = [self.channel] if self.channel else ["msedge", "chrome", None]
+        for ch in channels:
+            try:
+                kw = dict(user_data_dir=str(self.profile_dir), headless=False, locale="ar-SA",
+                          viewport=None, args=["--start-maximized"], accept_downloads=True)
+                if ch:
+                    kw["channel"] = ch
+                self.ctx = self._pw.chromium.launch_persistent_context(**kw)
+                self.log("info", f"فُتح المتصفح ({ch or 'Chromium'})")
+                break
+            except Exception as e:  # المتصفح غير مثبت: جرّب التالي
+                last_err = e
+        if not self.ctx:
+            # لا Edge ولا Chrome: ننزّل Chromium الخاص بالأداة مرة واحدة ثم نعيد المحاولة
+            import subprocess
+            import sys
+            self.log("info", "لم يُعثر على Edge أو Chrome؛ أنزّل متصفحًا للأداة (مرة واحدة)…")
+            subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=False)
+            try:
+                self.ctx = self._pw.chromium.launch_persistent_context(
+                    user_data_dir=str(self.profile_dir), headless=False, locale="ar-SA", viewport=None,
+                    args=["--start-maximized"], accept_downloads=True)
+            except Exception as e:
+                raise PlatformError(f"تعذّر فتح المتصفح: {e or last_err}")
+        self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+        self.page.set_default_timeout(45_000)
+
+    def stop(self):
+        try:
+            if self.ctx:
+                self.ctx.close()
+        finally:
+            if self._pw:
+                self._pw.stop()
+            self.ctx = self.page = self._pw = None
+
+    def alive(self) -> bool:
+        try:
+            return bool(self.page) and not self.page.is_closed()
+        except Exception:
+            return False
+
+    def _ensure_page(self):
+        if not self.alive():
+            self.stop()
+            self.start()
+
+    def goto(self, path: str):
+        self._ensure_page()
+        url = path if path.startswith("http") else f"{self.site}/{path.lstrip('/')}"
+        self.page.goto(url, wait_until="domcontentloaded")
+        self._check_session()
+
+    def _check_session(self):
+        u = self.page.url
+        if "login.microsoftonline.com" in u or "/login/index.php" in u or "/auth/saml2/" in u:
+            raise PlatformError("انتهت جلسة الدخول. اضغط «اتصال» وسجّل الدخول من جديد.")
+
+    def js(self, code: str, arg=None):
+        return self.page.evaluate(code, arg)
+
+    # ================================================================ login
+    def is_logged_in(self) -> bool:
+        self._ensure_page()
+        self.page.goto(f"{self.site}/my/courses.php", wait_until="domcontentloaded")
+        return "/my/" in self.page.url and "login" not in self.page.url
+
+    def login(self, timeout_s: int = 300):
+        if self.is_logged_in():
+            self.log("ok", "الجلسة قائمة، لا حاجة لتسجيل الدخول")
+            return
+        self.page.goto(f"{self.site}/auth/saml2/login.php", wait_until="domcontentloaded")
+        self.page.bring_to_front()
+        self.log("wait", "سجّل الدخول بنفسك في نافذة المتصفح التي فُتحت (البريد ثم كلمة المرور ثم الرمز)")
+        try:
+            self.page.wait_for_url(re.compile(re.escape(self.site) + r"/(my|course|\?|$)"), timeout=timeout_s * 1000)
+        except PWTimeout:
+            raise PlatformError("لم يكتمل تسجيل الدخول خلال المهلة. اضغط «اتصال» للمحاولة مرة أخرى.")
+        self.log("ok", "تم تسجيل الدخول")
+
+    def mobile_token(self, api: MobileAPI) -> bool:
+        """يحصل على رمز خدمة الجوال من الجلسة الحالية. يعيد True عند النجاح."""
+        url = api.launch_url()
+        for _ in range(6):
+            resp = self.ctx.request.get(url, max_redirects=0, fail_on_status_code=False)
+            loc = resp.headers.get("location", "")
+            body = ""
+            try:
+                body = resp.text()
+            except Exception:
+                pass
+            token = api.token_from_redirect(loc) or api.token_from_redirect(body)
+            if token:
+                api.set_token(token)
+                return True
+            if loc and loc.startswith("http"):
+                url = loc
+                continue
+            break
+        return False
+
+    # ================================================================ courses
+    def courses(self) -> list[dict]:
+        """قائمة المقررات من جلسة المتصفح (بديل إن تعذّرت خدمة الجوال)."""
+        self.goto("my/courses.php")
+        res = self.js("""async () => {
+            const r = await fetch(M.cfg.wwwroot + '/lib/ajax/service.php?sesskey=' + M.cfg.sesskey, {
+              method: 'POST', headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify([{index: 0, methodname: 'core_course_get_enrolled_courses_by_timeline_classification',
+                     args: {offset: 0, limit: 0, classification: 'all', sort: 'fullname'}}])});
+            const j = await r.json();
+            if (j[0].error) throw new Error(j[0].exception.message);
+            return j[0].data.courses.map(c => ({id: c.id, fullname: c.fullname, shortname: c.shortname, category: c.coursecategory}));
+        }""")
+        return res
+
+    def sections(self, courseid: int) -> list[dict]:
+        self.goto(f"course/view.php?id={courseid}")
+        return self.js("""() => [...document.querySelectorAll('li.section[id^="section-"], li[data-for="section"][id^="section-"]')]
+            .map(s => ({num: Number(s.dataset.number ?? s.id.replace('section-', '')),
+                        name: (s.querySelector('.sectionname, h3') || {}).textContent?.trim() || ('القسم ' + s.id.replace('section-',''))}))
+            .filter((v, i, a) => a.findIndex(x => x.num === v.num) === i)""")
+
+    # ================================================================ quiz
+    def create_quiz(self, courseid: int, section: int, o: dict) -> int:
+        self.goto(f"course/modedit.php?add=quiz&course={courseid}&section={section}&return=0")
+        o2 = dict(o)
+        problems = self.js("""(o) => {
+          const f = document.querySelector('form.mform');
+          const set = (n, v) => { const e = f.elements[n]; if (!e) return n;
+            if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v);
+            e.dispatchEvent(new Event('change', {bubbles: true})); return null; };
+          const dt = (p, d) => ['day','month','year','hour','minute'].map((k, i) => set(`${p}[${k}]`, d[i])).filter(Boolean);
+          const miss = [];
+          const add = (x) => { if (x) miss.push(...[].concat(x)); };
+          add(set('name', o.name));
+          if (o.intro) { const ta = f.elements['introeditor[text]']; if (ta) { ta.value = '<p dir="rtl">' + o.intro + '</p>';
+              if (window.tinymce && tinymce.get(ta.id)) tinymce.get(ta.id).setContent(ta.value); } }
+          add(set('timeopen[enabled]', true)); add(dt('timeopen', o.open));
+          add(set('timeclose[enabled]', true)); add(dt('timeclose', o.close));
+          if (o.minutes) { add(set('timelimit[enabled]', true)); add(set('timelimit[number]', o.minutes)); add(set('timelimit[timeunit]', 60)); }
+          add(set('attempts', o.attempts));
+          if (o.attempts !== 1 && o.grademethod) add(set('grademethod', o.grademethod));
+          add(set('gradepass', o.gradepass ?? ''));
+          add(set('shuffleanswers', o.shuffle_answers ? 1 : 0));
+          add(set('seb_requiresafeexambrowser', o.seb ? 1 : 0));
+          if (o.seb) add(set('seb_showsebdownloadlink', 1));
+          add(set('visible', 0));
+          return miss;
+        }""", o2)
+        if problems:
+            self.log("warn", "حقول لم تُوجد في النموذج: " + "، ".join(problems))
+        self.page.click("#id_submitbutton")
+        self.page.wait_for_load_state("domcontentloaded")
+        m = re.search(r"[?&](?:id|cmid)=(\d+)", self.page.url)
+        if not m or "modedit.php" in self.page.url:
+            err = self.js("() => [...document.querySelectorAll('.invalid-feedback, .error')].map(e=>e.textContent.trim()).filter(Boolean).join(' | ')")
+            raise PlatformError(f"لم يُحفظ الاختبار. {err}")
+        return int(m.group(1))
+
+    def import_xml(self, cmid: int, xml: str, quiz_name: str) -> int:
+        self.goto(f"question/bank/importquestions/import.php?cmid={cmid}")
+        info = self.js("""async ({xml, quizName}) => {
+          const f = document.querySelector('form.mform');
+          const html = document.documentElement.innerHTML;
+          const repo = (html.match(/"id":"?(\\d+)"?,"name":"[^"]*","type":"upload"/) || [])[1];
+          const ctx = (html.match(/"contextid":(\\d+)/) || html.match(/"context":\\{"id":(\\d+)/) || [])[1];
+          const itemid = f.elements['newfile'].value;
+          const fd = new FormData();
+          fd.append('repo_upload_file', new Blob([xml], {type: 'text/xml'}), 'questions.xml');
+          fd.append('sesskey', M.cfg.sesskey); fd.append('repo_id', repo); fd.append('itemid', itemid);
+          fd.append('savepath', '/'); fd.append('title', 'questions.xml'); fd.append('author', '');
+          if (ctx) fd.append('ctx_id', ctx);
+          const r = await fetch(M.cfg.wwwroot + '/repository/repository_ajax.php?action=upload', {method: 'POST', body: fd});
+          const up = await r.json();
+          f.querySelector('input[name=format][value=xml]').click();
+          const sel = f.elements['category'];
+          const opts = [...sel.options];
+          const pick = opts.find(o => o.text.includes(quizName.slice(0, 25)) && /Default for|الافتراضي/.test(o.text))
+                    || opts.find(o => o.text.includes(quizName.slice(0, 25)));
+          if (pick) sel.value = pick.value;
+          return {upload: up.error || up.file || JSON.stringify(up).slice(0, 200), category: pick ? pick.text : null, repo};
+        }""", {"xml": xml, "quizName": quiz_name})
+        if not info.get("category"):
+            raise PlatformError("لم يُعثر على صنف أسئلة الاختبار في صفحة الاستيراد.")
+        if info.get("upload") != "questions.xml":
+            raise PlatformError(f"فشل رفع ملف الأسئلة: {info.get('upload')}")
+        self.log("info", f"رُفع ملف الأسئلة، والصنف: {info['category']}")
+        self.page.click("#id_submitbutton")
+        self.page.wait_for_load_state("domcontentloaded")
+        text = self.page.inner_text("body")
+        m = re.search(r"(?:Importing|استيراد)\s+(\d+)", text)
+        if not m:
+            raise PlatformError("لم تؤكد المنصة استيراد الأسئلة: " + text[:300])
+        return int(m.group(1))
+
+    def add_bank_questions(self, cmid: int, quiz_name: str) -> int:
+        p = self.page
+        self.goto(f"mod/quiz/edit.php?cmid={cmid}")
+        p.get_by_role("button", name=re.compile(r"^\s*(Add|إضافة|أضف)\s*$")).first.click()
+        p.get_by_text(re.compile(r"from question bank|من بنك الأسئلة")).first.click()
+        modal = p.locator(".modal.show")
+        modal.wait_for()
+        box = modal.get_by_placeholder(re.compile(r"Type or select|اكتب أو اختر"))
+        box.click()
+        box.fill(quiz_name[:20])
+        p.wait_for_timeout(1500)
+        modal.get_by_role("option", name=re.compile(re.escape(quiz_name[:20]))).first.click()
+        modal.get_by_role("button", name=re.compile(r"Apply filters|تطبيق")).click()
+        p.wait_for_timeout(2500)
+        modal = p.locator(".modal.show")
+        modal.locator("#qbheadercheckbox").check()
+        n_sel = modal.locator("input[type=checkbox][name^=q]:checked").count() - 1
+        modal.get_by_role("button", name=re.compile(r"Add selected questions|أضف|إضافة")).last.click()
+        p.wait_for_load_state("domcontentloaded")
+        p.wait_for_timeout(1500)
+        slots = p.locator("li.slot").count()
+        self.log("info", f"حُدّد {max(n_sel, 0)} سؤالًا وأصبح في الاختبار {slots}")
+        return slots
+
+    def set_max_grade(self, cmid: int, value: float):
+        p = self.page
+        self.goto(f"mod/quiz/edit.php?cmid={cmid}")
+        box = p.locator("#inputmaxgrade")
+        box.click(click_count=3)
+        box.fill(f"{value:g}")
+        p.locator("form.quizsavegradesform [name=savechanges]").click()
+        p.wait_for_load_state("domcontentloaded")
+
+    def set_shuffle_questions(self, cmid: int, on: bool = True):
+        p = self.page
+        self.goto(f"mod/quiz/edit.php?cmid={cmid}")
+        boxes = p.locator(".instanceshufflequestions input[type=checkbox]")
+        for i in range(boxes.count()):
+            b = boxes.nth(i)
+            if b.is_checked() != on:
+                b.click()
+                p.wait_for_timeout(1200)
+
+    def verify_quiz(self, cmid: int) -> dict:
+        self.goto(f"mod/quiz/edit.php?cmid={cmid}")
+        return self.js("""async (cmid) => {
+          const g = async u => new DOMParser().parseFromString(await (await fetch(M.cfg.wwwroot + u)).text(), 'text/html');
+          const e = document;
+          const s = await g('/course/modedit.php?update=' + cmid);
+          const f = s.querySelector('form.mform');
+          const v = n => { const x = f.elements[n]; return x ? (x.type === 'checkbox' ? x.checked : x.value) : null; };
+          const dt = p => `${v(p+'[year]')}-${String(v(p+'[month]')).padStart(2,'0')}-${String(v(p+'[day]')).padStart(2,'0')} ${String(v(p+'[hour]')).padStart(2,'0')}:${String(v(p+'[minute]')).padStart(2,'0')}`;
+          return {
+            questions: e.querySelectorAll('li.slot').length,
+            maxgrade: e.querySelector('#inputmaxgrade')?.value,
+            sumgrades: e.querySelector('.mod_quiz_summarks')?.textContent?.replace(/[^0-9.]/g, ''),
+            shuffle_questions: [...e.querySelectorAll('.instanceshufflequestions input')].every(i => i.checked),
+            name: v('name'), open: dt('timeopen'), close: dt('timeclose'),
+            minutes: v('timelimit[enabled]') ? Number(v('timelimit[number]')) * Number(v('timelimit[timeunit]')) / 60 : null,
+            attempts: v('attempts'), gradepass: v('gradepass'), shuffle_answers: v('shuffleanswers') === '1',
+            seb: v('seb_requiresafeexambrowser') !== '0', visible: v('visible'),
+            url: M.cfg.wwwroot + '/mod/quiz/view.php?id=' + cmid
+          };
+        }""", cmid)
+
+    def set_visible(self, cmid: int, visible: bool):
+        self.goto(f"course/modedit.php?update={cmid}")
+        self.js("(v) => { const e = document.querySelector('form.mform').elements['visible']; e.value = v; }", "1" if visible else "0")
+        self.page.click("#id_submitbutton2")
+        self.page.wait_for_load_state("domcontentloaded")
+
+    # ================================================================ assignment (لم يُجرَّب بعد على المنصة)
+    def create_assignment(self, courseid: int, section: int, o: dict, files: list[tuple[str, bytes]]) -> int:
+        self.goto(f"course/modedit.php?add=assign&course={courseid}&section={section}&return=0")
+        uploaded = []
+        if files:
+            for name, data in files:
+                res = self.js("""async ({name, b64}) => {
+                  const f = document.querySelector('form.mform');
+                  const html = document.documentElement.innerHTML;
+                  const repo = (html.match(/"id":"?(\\d+)"?,"name":"[^"]*","type":"upload"/) || [])[1];
+                  const itemid = f.elements['introattachments'].value;
+                  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+                  const fd = new FormData();
+                  fd.append('repo_upload_file', new Blob([bin]), name);
+                  fd.append('sesskey', M.cfg.sesskey); fd.append('repo_id', repo); fd.append('itemid', itemid);
+                  fd.append('savepath', '/'); fd.append('title', name); fd.append('author', '');
+                  const r = await fetch(M.cfg.wwwroot + '/repository/repository_ajax.php?action=upload', {method: 'POST', body: fd});
+                  return await r.json();
+                }""", {"name": name, "b64": __import__("base64").b64encode(data).decode()})
+                if res.get("error"):
+                    raise PlatformError(f"فشل رفع المرفق {name}: {res['error']}")
+                uploaded.append(res.get("file", name))
+            self.log("info", "رُفعت المرفقات: " + "، ".join(uploaded))
+        problems = self.js("""(o) => {
+          const f = document.querySelector('form.mform');
+          const miss = [];
+          const set = (n, v) => { const e = f.elements[n]; if (!e) { miss.push(n); return; }
+            if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v);
+            e.dispatchEvent(new Event('change', {bubbles: true})); };
+          const editor = (n, html) => { const ta = f.elements[n]; if (!ta) { miss.push(n); return; }
+            ta.value = html; if (window.tinymce && tinymce.get(ta.id)) tinymce.get(ta.id).setContent(html); };
+          const dt = (p, d) => { set(p + '[enabled]', !!d); if (d) ['day','month','year','hour','minute'].forEach((k, i) => set(`${p}[${k}]`, d[i])); };
+          set('name', o.name);
+          editor('introeditor[text]', '<p dir="rtl">' + (o.intro || '') + '</p>');
+          set('showdescription', 1);
+          if (f.elements['activityeditor[text]']) editor('activityeditor[text]', '<p dir="rtl">' + (o.instructions || '') + '</p>');
+          dt('allowsubmissionsfromdate', o.open); dt('duedate', o.due); dt('cutoffdate', o.cutoff); dt('gradingduedate', null);
+          set('assignsubmission_file_enabled', o.allow_file); set('assignsubmission_onlinetext_enabled', o.allow_text);
+          if (o.allow_file) set('assignsubmission_file_maxfiles', o.max_files || 1);
+          set('attemptreopenmethod', o.max_attempts > 1 ? 'manual' : 'none');
+          if (o.max_attempts > 1) set('maxattempts', o.max_attempts);
+          set('grade[modgrade_type]', 'point'); set('grade[modgrade_point]', o.max_grade);
+          set('gradepass', o.gradepass ?? '');
+          set('visible', o.visible ? 1 : 0);
+          return miss;
+        }""", o)
+        if problems:
+            self.log("warn", "حقول لم تُوجد في نموذج الواجب: " + "، ".join(problems))
+        self.page.click("#id_submitbutton")
+        self.page.wait_for_load_state("domcontentloaded")
+        m = re.search(r"[?&](?:id|cmid)=(\d+)", self.page.url)
+        if not m or "modedit.php" in self.page.url:
+            err = self.js("() => [...document.querySelectorAll('.invalid-feedback, .error')].map(e=>e.textContent.trim()).filter(Boolean).join(' | ')")
+            raise PlatformError(f"لم يُحفظ الواجب. {err}")
+        return int(m.group(1))
+
+    def verify_assignment(self, cmid: int) -> dict:
+        self.goto(f"course/modedit.php?update={cmid}")
+        return self.js("""(cmid) => {
+          const f = document.querySelector('form.mform');
+          const v = n => { const x = f.elements[n]; return x ? (x.type === 'checkbox' ? x.checked : x.value) : null; };
+          const dt = p => v(p+'[enabled]') ? `${v(p+'[year]')}-${String(v(p+'[month]')).padStart(2,'0')}-${String(v(p+'[day]')).padStart(2,'0')} ${String(v(p+'[hour]')).padStart(2,'0')}:${String(v(p+'[minute]')).padStart(2,'0')}` : null;
+          return {name: v('name'), open: dt('allowsubmissionsfromdate'), due: dt('duedate'), cutoff: dt('cutoffdate'),
+                  max_grade: v('grade[modgrade_point]'), gradepass: v('gradepass'),
+                  file: v('assignsubmission_file_enabled'), text: v('assignsubmission_onlinetext_enabled'),
+                  visible: v('visible'), url: M.cfg.wwwroot + '/mod/assign/view.php?id=' + cmid};
+        }""", cmid)
+
+    # ================================================================ grades fallback (قراءة جدول التقديرات)
+    def grades_from_page(self, courseid: int) -> dict:
+        self.goto(f"grade/report/grader/index.php?id={courseid}")
+        data = self.js("""() => {
+          const t = document.querySelector('table#user-grades');
+          if (!t) return null;
+          const heads = [...t.querySelectorAll('tr.heading th.item, tr.heading th[data-itemid], thead th.item')]
+              .map(th => ({id: th.dataset.itemid || th.id, name: th.textContent.replace(/\\s+/g, ' ').trim()}));
+          const rows = [...t.querySelectorAll('tr.userrow')].map(tr => ({
+              fullname: (tr.querySelector('th.user .username, th.user a, th') || {}).textContent?.trim(),
+              cells: [...tr.querySelectorAll('td.grade, td.cell[data-itemid]')].map(td => td.textContent.replace(/\\s+/g, ' ').trim())}));
+          return {heads, rows};
+        }""")
+        if not data or not data.get("rows"):
+            raise PlatformError("تعذّرت قراءة جدول التقديرات من الصفحة.")
+        heads = data["heads"]
+        items = [{"name": h["name"], "max": None} for h in heads]
+
+        def num(s):
+            try:
+                return float(s.replace(",", "."))
+            except Exception:
+                return s or None
+        rows = []
+        for r in data["rows"]:
+            vals = [num(c) for c in r["cells"]][: len(items)]
+            rows.append({"fullname": r["fullname"], "idnumber": "", "grades": vals, "total": None})
+        return {"items": items, "total_max": None, "rows": rows}
+
+
+def save_json(path: Path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

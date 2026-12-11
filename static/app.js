@@ -1,0 +1,354 @@
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+const LET = ["أ", "ب", "ج", "د", "هـ", "و"];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+const S = { state: {}, course: null, questions: [], lastEv: 0, sections: {} };
+
+/* ---------------------------------------------------------------- api */
+async function api(path, body, isForm) {
+  const opt = body === undefined ? {} : isForm ? {method: "POST", body} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `خطأ ${r.status}`);
+  return j;
+}
+async function runJob(path, body, isForm) {
+  const {job} = await api(path, body, isForm);
+  for (;;) {
+    await new Promise(r => setTimeout(r, 600));
+    const j = await api(`/api/job/${job}`);
+    if (j.status === "done") return j.result;
+    if (j.status === "error") throw new Error(j.error);
+  }
+}
+function toast(msg, err) {
+  const t = $("#toast");
+  t.textContent = msg; t.className = "toast" + (err ? " err" : ""); t.hidden = false;
+  clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, err ? 7000 : 3500);
+}
+
+/* ---------------------------------------------------------------- state + log */
+async function refreshState() {
+  const s = await api("/api/state");
+  S.state = s;
+  for (const k of ["browser", "session", "token"]) {
+    const li = $(`.lights li[data-k="${k}"]`);
+    li.classList.toggle("on", !!s[k]);
+    li.classList.toggle("wait", !s[k] && s.busy === "connect");
+  }
+  $("#who").textContent = s.user ? `متصل باسم: ${s.user}` : "";
+  $("#btnConnect").disabled = !!s.busy;
+  $("#btnConnect").textContent = s.session ? "تحديث المقررات" : "اتصال بالمنصة";
+  $("#busy").hidden = !s.busy;
+  $("#demoTag").hidden = !s.demo;
+  $("#outDir").textContent = s.output_dir ? `يُحفظ في: ${s.output_dir}` : "";
+  if (s.courses?.length && JSON.stringify(s.courses) !== JSON.stringify(S.courses)) { S.courses = s.courses; renderCourses(); }
+  updateButtons();
+}
+async function pollLog() {
+  try {
+    const evs = await api(`/api/events?after=${S.lastEv}`);
+    if (evs.length) {
+      $("#logEmpty").hidden = true;
+      const ol = $("#log");
+      for (const e of evs) {
+        S.lastEv = e.seq;
+        const li = document.createElement("li");
+        li.className = `ev ${e.level}`;
+        li.innerHTML = `<time>${AR(e.t)}</time>${esc(e.msg)}`;
+        ol.appendChild(li);
+      }
+      ol.lastElementChild?.scrollIntoView({block: "nearest"});
+      refreshState();
+    }
+  } catch {}
+  setTimeout(pollLog, 700);
+}
+
+/* ---------------------------------------------------------------- courses */
+function groupCourses() {
+  const g = new Map();
+  for (const c of S.courses || []) {
+    const k = c.subject + "|" + c.mode;
+    if (!g.has(k)) g.set(k, {subject: c.subject, mode: c.mode, list: []});
+    g.get(k).list.push(c);
+  }
+  return [...g.values()];
+}
+function renderCourses() {
+  const box = $("#courseList");
+  box.innerHTML = groupCourses().map(g => `
+    <div class="subj">
+      <div class="subj-name">${esc(g.subject)}${g.mode ? `<br><span class="subj-mode">${esc(g.mode)}</span>` : ""}</div>
+      <div class="secs">${g.list.map(c => `<button class="sec${S.course?.id === c.id ? " sel" : ""}" data-id="${c.id}" title="${esc(c.fullname)}">${AR(c.section)}</button>`).join("")}</div>
+    </div>`).join("");
+  $$(".sec", box).forEach(b => b.onclick = () => selectCourse(+b.dataset.id));
+  $("#gradePick").innerHTML = groupCourses().map(g => `
+    <div><div class="pick-subj">${esc(g.subject)}</div><div class="pick-secs">${g.list.map(c =>
+      `<label><input type="checkbox" value="${c.id}" ${S.course?.id === c.id ? "checked" : ""}>${AR(c.section)}</label>`).join("")}</div></div>`).join("");
+  $$("#gradePick input").forEach(i => i.onchange = updateButtons);
+}
+async function selectCourse(id) {
+  S.created = false;
+  S.course = S.courses.find(c => c.id === id);
+  $$(".sec").forEach(b => b.classList.toggle("sel", +b.dataset.id === id));
+  $("#courseKicker").textContent = `شعبة ${AR(S.course.section)}${S.course.mode ? " — " + S.course.mode : ""}`;
+  $("#courseTitle").textContent = S.course.subject;
+  $("#confirmText").textContent = `تأكدت أن هذه الأسئلة من مادة «${S.course.subject}» للشعبة ${AR(S.course.section)}.`;
+  $("#qConfirm").checked = false;
+  $$("#gradePick input").forEach(i => i.checked = +i.value === id);
+  for (const sel of [$("#qSection"), $("#aSection")]) sel.innerHTML = `<option value="">جارٍ تحميل الأقسام…</option>`;
+  try {
+    const secs = S.sections[id] || (S.sections[id] = await runJob("/api/sections", {courseid: id}));
+    const opt = (pref) => secs.map(s => `<option value="${s.num}" ${pref.test(s.name) ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+    $("#qSection").innerHTML = opt(/الاختبارات|اختبار/);
+    $("#aSection").innerHTML = opt(/الواجبات|واجب/);
+  } catch (e) { toast(e.message, true); }
+  updateButtons(); renderChecks();
+}
+
+/* ---------------------------------------------------------------- questions */
+async function parseFile(file) {
+  const fd = new FormData(); fd.append("file", file);
+  $("#drop strong").textContent = `جارٍ قراءة «${file.name}»…`;
+  try { showParsed(await api("/api/parse", fd, true), file.name); }
+  catch (e) { toast(e.message, true); }
+  finally { $("#drop strong").textContent = "اسحب ملف الأسئلة إلى هنا"; }
+}
+function showParsed(res, source) {
+  S.questions = res.questions;
+  S.created = false;
+  if (!$("#qName").value && source) $("#qName").value = source.replace(/\.docx$/i, "").replace(/_/g, " ");
+  const notes = [];
+  if (!res.questions.length) notes.push(`<div class="note err">لم تُقرأ أي أسئلة. تأكد أن كل سؤال يبدأ برقم مثل «1-» والخيارات بحروف مثل «أ-». يمكنك تنزيل النموذج للاطلاع على الصيغة.</div>`);
+  for (const i of res.issues || []) notes.push(`<div class="note warn">${esc(i)}</div>`);
+  $("#parseIssues").innerHTML = notes.join("");
+  renderQuestions();
+}
+function renderQuestions() {
+  const qs = S.questions;
+  $("#keybar").hidden = !qs.length;
+  const missing = qs.filter(q => q.correct == null).length;
+  const sum = totalMarks();
+  $("#qSummary").textContent = qs.length ? `${AR(qs.length)} سؤالًا، مجموعها ${AR(fmt(sum))} درجة${missing ? `، و${AR(missing)} بلا إجابة` : ""}` : "";
+  $("#qlist").innerHTML = qs.map((q, i) => `
+    <li class="q${q.correct == null ? " missing" : ""}" data-i="${i}">
+      <div class="q-top">
+        <span class="q-n">${AR(i + 1)}</span>
+        <span class="q-text">${esc(q.text)}</span>
+        <span class="q-kind">${q.kind === "truefalse" ? "صح أو خطأ" : "اختيار من متعدد"}</span>
+        <input class="q-mark" type="number" min="0.25" step="0.25" value="${q.mark ?? ""}" placeholder="${fmt(markAll())}" aria-label="درجة السؤال ${i + 1}">
+      </div>
+      <ul class="opts">${q.options.map((o, j) => `<li><button class="opt${q.correct === j ? " right" : ""}" data-j="${j}"><b>${q.kind === "truefalse" ? "" : LET[j] + "-"}</b><span>${esc(o)}</span></button></li>`).join("")}</ul>
+      ${q.correct == null ? `<p class="q-warn">اضغط على الإجابة الصحيحة.</p>` : ""}
+    </li>`).join("");
+  $$(".q").forEach(li => {
+    const i = +li.dataset.i;
+    $$(".opt", li).forEach(b => b.onclick = () => { S.questions[i].correct = +b.dataset.j; S.questions[i].warnings = []; renderQuestions(); });
+    $(".q-mark", li).onchange = e => { const v = parseFloat(e.target.value); S.questions[i].mark = isNaN(v) ? null : v; renderQuestions(); };
+  });
+  updateButtons(); renderChecks();
+}
+const markAll = () => parseFloat($("#markAll").value) || 1;
+const totalMarks = () => S.questions.reduce((a, q) => a + (q.mark ?? markAll()), 0);
+const fmt = n => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "");
+
+/* ---------------------------------------------------------------- checks */
+function renderChecks() {
+  const out = [];
+  const qs = S.questions, max = parseFloat($("#qMax").value);
+  if (!S.course) out.push(["bad", "اختر الشعبة من القائمة الجانبية."]);
+  if (!qs.length) out.push(["bad", "لم تُضف أسئلة بعد."]);
+  const miss = qs.map((q, i) => q.correct == null ? i + 1 : 0).filter(Boolean);
+  if (miss.length) out.push(["bad", `أسئلة بلا إجابة صحيحة: ${miss.map(AR).join("، ")}.`]);
+  else if (qs.length) out.push(["", `كل الأسئلة (${AR(qs.length)}) محددة الإجابة.`]);
+  if (qs.length && max) {
+    const sum = totalMarks();
+    if (Math.abs(sum - max) > 1e-9) out.push(["warn", `مجموع درجات الأسئلة ${AR(fmt(sum))} والدرجة النهائية ${AR(fmt(max))}: ستحوّل المنصة النتيجة تلقائيًّا، فيصير كل ${AR(fmt(markAll()))} درجة في السؤال = ${AR(fmt(markAll() * max / sum))} في النتيجة.`]);
+    else out.push(["", `مجموع درجات الأسئلة يساوي الدرجة النهائية (${AR(fmt(max))}).`]);
+  }
+  const o = $("#qOpen").value, c = $("#qClose").value, m = +$("#qMinutes").value;
+  if (!$("#qName").value.trim()) out.push(["bad", "اكتب اسم الاختبار."]);
+  if (!o || !c) out.push(["bad", "حدّد موعد الفتح والإغلاق."]);
+  else if (new Date(c) <= new Date(o)) out.push(["bad", "موعد الإغلاق قبل موعد الفتح."]);
+  else {
+    const span = (new Date(c) - new Date(o)) / 60000;
+    if (m && m > span) out.push(["bad", `مدة الاختبار (${AR(m)} دقيقة) أطول من الفترة بين الفتح والإغلاق.`]);
+    else if (m) {
+      const last = new Date(new Date(c) - m * 60000);
+      out.push(["warn", `من يبدأ بعد ${last.toLocaleString("ar-SA-u-nu-arab", {weekday: "long", hour: "numeric", minute: "2-digit"})} لن تكتمل مدته؛ ينتهي اختباره عند الإغلاق.`]);
+    }
+  }
+  if ($("#qSEB").checked) out.push(["warn", "المتصفح الآمن مفعّل: يحتاج كل متدرب تثبيت Safe Exam Browser على جهازه، ولا يعمل على الجوال."]);
+  $("#checks").innerHTML = out.map(([k, t]) => `<li class="${k}">${t}</li>`).join("");
+  S.blocking = out.some(([k]) => k === "bad");
+  updateButtons();
+}
+
+function updateButtons() {
+  const busy = !!S.state.busy, ok = !!S.state.session && !!S.course;
+  $("#btnQuiz").disabled = busy || !ok || S.blocking || !$("#qConfirm").checked || S.created;
+  $("#btnQuiz").textContent = S.created ? "أُنشئ الاختبار — حمّل ملف أسئلة جديدًا لإنشاء غيره" : "إنشاء الاختبار مخفيًّا";
+  $("#btnAssign").disabled = busy || !ok || !$("#aName").value.trim() || !$("#aDue").value;
+  $("#btnGrades").disabled = busy || !S.state.session || !$$("#gradePick input:checked").length;
+}
+
+/* ---------------------------------------------------------------- quiz submit */
+async function createQuiz() {
+  const settings = {
+    name: $("#qName").value.trim(), open: $("#qOpen").value, close: $("#qClose").value,
+    minutes: +$("#qMinutes").value, attempts: +$("#qAttempts").value, grademethod: $("#qGradeMethod").value,
+    max_grade: parseFloat($("#qMax").value), gradepass: $("#qPass").value, mark: markAll(),
+    shuffle_questions: $("#qShuffleQ").checked, shuffle_answers: $("#qShuffleA").checked, seb: $("#qSEB").checked,
+  };
+  $("#btnQuiz").disabled = true;
+  try {
+    const v = await runJob("/api/quiz", {courseid: S.course.id, section: +$("#qSection").value, settings, questions: S.questions});
+    S.created = true;
+    showQuizResult(v, settings);
+    toast("اكتمل إنشاء الاختبار");
+  } catch (e) { toast(e.message, true); }
+  updateButtons();
+}
+function row(label, val, good) {
+  const cls = good === undefined ? "" : good ? "ok" : "no";
+  return `<tr><th>${label}</th><td class="${cls}">${val}</td></tr>`;
+}
+function showQuizResult(v, s) {
+  const exp = S.questions.length;
+  const box = $("#quizResult");
+  box.hidden = false;
+  box.innerHTML = `
+    <h4>الاختبار كما حفظته المنصة</h4>
+    <table class="vt">
+      ${row("الاسم", esc(v.name))}
+      ${row("الأسئلة", `${AR(v.questions)} من ${AR(exp)}`, +v.questions === exp)}
+      ${row("الدرجة النهائية", AR(fmt(parseFloat(v.maxgrade))) + (v.sumgrades ? ` (مجموع الأسئلة ${AR(fmt(parseFloat(v.sumgrades)))})` : ""), Math.abs(parseFloat(v.maxgrade) - s.max_grade) < 1e-6)}
+      ${row("يفتح", AR(v.open))}
+      ${row("يغلق", AR(v.close))}
+      ${row("المدة", v.minutes ? `${AR(v.minutes)} دقيقة` : "بلا حد")}
+      ${row("المحاولات", v.attempts === "0" ? "غير محدود" : AR(v.attempts))}
+      ${row("خلط الأسئلة", v.shuffle_questions ? "مفعّل" : "غير مفعّل", v.shuffle_questions === s.shuffle_questions)}
+      ${row("خلط الخيارات", v.shuffle_answers ? "مفعّل" : "غير مفعّل", v.shuffle_answers === s.shuffle_answers)}
+      ${row("المتصفح الآمن", v.seb ? "مطلوب" : "غير مطلوب", v.seb === s.seb)}
+      ${row("الظهور للمتدربين", v.visible === "1" ? "ظاهر" : "مخفي")}
+    </table>
+    <div class="actions">
+      <button class="btn btn-ok" id="btnShow">إظهار للمتدربين</button>
+      <a class="link" href="${esc(v.url)}" target="_blank" rel="noopener">فتح الاختبار في المنصة</a>
+    </div>`;
+  $("#btnShow").onclick = async () => {
+    if (!confirm("سيظهر الاختبار للمتدربين في صفحة المقرر. هل تريد المتابعة؟")) return;
+    try { await runJob("/api/visibility", {cmid: v.cmid, visible: true}); $("#btnShow").replaceWith(Object.assign(document.createElement("span"), {className: "hint", textContent: "أصبح ظاهرًا للمتدربين."})); }
+    catch (e) { toast(e.message, true); }
+  };
+  box.scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+/* ---------------------------------------------------------------- assignment */
+async function createAssign() {
+  const settings = {
+    name: $("#aName").value.trim(), intro: $("#aIntro").value, instructions: $("#aInstr").value,
+    open: $("#aOpen").value, due: $("#aDue").value, cutoff: $("#aCutoff").value,
+    max_grade: +$("#aMax").value, gradepass: $("#aPass").value, max_files: +$("#aFiles").value,
+    max_attempts: +$("#aAttempts").value, allow_file: $("#aAllowFile").checked, allow_text: $("#aAllowText").checked,
+    visible: $("#aVisible").checked,
+  };
+  if (settings.visible && !confirm("سيظهر الواجب للمتدربين فور إنشائه. هل تريد المتابعة؟")) return;
+  const fd = new FormData();
+  fd.append("data", JSON.stringify({courseid: S.course.id, section: +$("#aSection").value, settings}));
+  for (const f of $("#aFilesInput").files) fd.append("files", f);
+  $("#btnAssign").disabled = true;
+  try {
+    const v = await runJob("/api/assignment", fd, true);
+    const box = $("#assignResult"); box.hidden = false;
+    box.innerHTML = `<h4>الواجب كما حفظته المنصة</h4><table class="vt">
+      ${row("العنوان", esc(v.name))}${row("يبدأ التسليم", AR(v.open || "—"))}${row("آخر موعد", AR(v.due || "—"))}
+      ${row("الإغلاق النهائي", AR(v.cutoff || "—"))}${row("الدرجة القصوى", AR(v.max_grade ?? "—"))}
+      ${row("تسليم ملف", v.file ? "نعم" : "لا")}${row("نص مباشر", v.text ? "نعم" : "لا")}
+      ${row("الظهور للمتدربين", v.visible === "1" ? "ظاهر" : "مخفي")}</table>
+      <div class="actions">${v.visible === "1" ? "" : `<button class="btn btn-ok" id="btnShowA">إظهار للمتدربين</button>`}
+      <a class="link" href="${esc(v.url)}" target="_blank" rel="noopener">فتح الواجب في المنصة</a></div>`;
+    const b = $("#btnShowA");
+    if (b) b.onclick = async () => {
+      if (!confirm("سيظهر الواجب للمتدربين. هل تريد المتابعة؟")) return;
+      try { await runJob("/api/visibility", {cmid: v.cmid, visible: true}); b.replaceWith(Object.assign(document.createElement("span"), {className: "hint", textContent: "أصبح ظاهرًا للمتدربين."})); }
+      catch (e) { toast(e.message, true); }
+    };
+    toast("اكتمل إنشاء الواجب");
+  } catch (e) { toast(e.message, true); }
+  updateButtons();
+}
+
+/* ---------------------------------------------------------------- grades */
+async function exportGrades() {
+  const ids = $$("#gradePick input:checked").map(i => +i.value);
+  const names_only = $("input[name=gmode]:checked").value === "names";
+  $("#btnGrades").disabled = true;
+  try {
+    const r = await runJob("/api/grades", {courseids: ids, names_only});
+    const box = $("#gradesResult"); box.hidden = false;
+    box.innerHTML = `<h4>جاهز: ${AR(r.rows)} متدربًا في ${AR(r.sheets)} ${r.sheets > 1 ? "أوراق" : "ورقة"}</h4>
+      <p class="path">${esc(r.path)}</p>
+      <div class="actions"><button class="btn btn-primary" id="btnReveal">إظهار في المجلد</button>
+      <a class="link" href="/api/download?path=${encodeURIComponent(r.path)}">تنزيل نسخة</a></div>`;
+    $("#btnReveal").onclick = () => api("/api/reveal", {path: r.path}).catch(e => toast(e.message, true));
+    toast("حُفظ ملف Excel");
+  } catch (e) { toast(e.message, true); }
+  updateButtons();
+}
+
+/* ---------------------------------------------------------------- wiring */
+function initDates() {
+  const pad = n => String(n).padStart(2, "0");
+  const local = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const now = new Date(); now.setMinutes(Math.ceil(now.getMinutes() / 5) * 5, 0, 0);
+  const close = new Date(now); close.setDate(close.getDate() + 1); close.setHours(23, 59);
+  $("#qOpen").value = local(now); $("#qClose").value = local(close);
+  $("#aOpen").value = local(now);
+  const due = new Date(now); due.setDate(due.getDate() + 7); due.setHours(23, 59); $("#aDue").value = local(due);
+}
+function init() {
+  initDates();
+  $$(".tab").forEach(t => t.onclick = () => {
+    $$(".tab").forEach(x => x.classList.toggle("active", x === t));
+    $$(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + t.dataset.tab));
+  });
+  $("#btnConnect").onclick = async () => {
+    try { await runJob(S.state.session ? "/api/courses" : "/api/connect", {}); await refreshState(); }
+    catch (e) { toast(e.message, true); }
+  };
+  $$(".source-switch .chip").forEach(c => c.onclick = () => {
+    $$(".source-switch .chip").forEach(x => x.classList.toggle("active", x === c));
+    $("#drop").hidden = c.dataset.src !== "file"; $("#paste").hidden = c.dataset.src !== "text";
+  });
+  const drop = $("#drop");
+  $("#fileInput").onchange = e => e.target.files[0] && parseFile(e.target.files[0]);
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => e.dataTransfer.files[0] && parseFile(e.dataTransfer.files[0]));
+  $("#btnParseText").onclick = async () => {
+    try { showParsed(await api("/api/parse", {text: $("#pasteText").value})); } catch (e) { toast(e.message, true); }
+  };
+  $("#markAll").oninput = renderQuestions;
+  $("#qAttempts").onchange = () => { $("#gmWrap").hidden = $("#qAttempts").value === "1"; };
+  for (const id of ["qName", "qOpen", "qClose", "qMinutes", "qMax", "qSEB"]) $("#" + id).addEventListener("input", renderChecks);
+  $("#qConfirm").onchange = updateButtons;
+  $("#btnQuiz").onclick = createQuiz;
+  for (const id of ["aName", "aDue"]) $("#" + id).addEventListener("input", updateButtons);
+  const ad = $("#aDrop");
+  $("#aFilesInput").onchange = () => { $("#aFilesList").textContent = [...$("#aFilesInput").files].map(f => f.name).join("، ") || "اسحب الملفات هنا أو اضغط لاختيارها"; };
+  ["dragenter", "dragover"].forEach(ev => ad.addEventListener(ev, e => { e.preventDefault(); ad.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => ad.addEventListener(ev, e => { e.preventDefault(); ad.classList.remove("over"); }));
+  ad.addEventListener("drop", e => { $("#aFilesInput").files = e.dataTransfer.files; $("#aFilesInput").onchange(); });
+  $("#btnAssign").onclick = createAssign;
+  $("#btnGrades").onclick = exportGrades;
+  $("#haveTeacher").onclick = () => $(".tab[data-tab=quiz]").click();
+  refreshState(); pollLog(); renderChecks();
+  setInterval(refreshState, 4000);
+}
+init();
