@@ -1,0 +1,53 @@
+name: بناء تطبيق Windows
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: تثبيت المكتبات
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller==6.11.1 pywebview==5.3.2
+
+      - name: بناء الملف التنفيذي
+        run: pyinstaller --noconfirm TaqniAssistant.spec
+
+      - name: فحص سريع (تشغيل الخادم في وضع العرض)
+        shell: pwsh
+        run: |
+          $p = Start-Process python -ArgumentList "app.py","--demo","--no-open","--port","8799" -PassThru
+          Start-Sleep -Seconds 6
+          $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8799/api/state
+          Stop-Process -Id $p.Id
+          if ($r.StatusCode -ne 200) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TaqniAssistant-windows
+          path: dist/TaqniAssistant.exe
+
+      - name: نشر الإصدار
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: مساعد تقني 1.${{ github.run_number }}
+          make_latest: true
+          files: dist/TaqniAssistant.exe
+          body: |
+            حمّل TaqniAssistant.exe وافتحه بنقرة مزدوجة.
+            عند ظهور تحذير Windows SmartScreen: اضغط «More info» ثم «Run anyway».
