@@ -139,6 +139,7 @@ class TaqniBrowser:
             if loc and loc.startswith("http"):
                 url = loc
                 continue
+            self.log("info", f"رد خدمة الجوال: الحالة {resp.status}، التوجيه إلى «{loc.split('://')[0] if loc else 'لا شيء'}»")
             break
         return False
 
@@ -201,7 +202,8 @@ class TaqniBrowser:
             raise PlatformError(f"لم يُحفظ الاختبار. {err}")
         return int(m.group(1))
 
-    def import_xml(self, cmid: int, xml: str, quiz_name: str) -> int:
+    def import_xml(self, cmid: int, xml: str, quiz_name: str) -> tuple[int, str]:
+        """يرفع ملف الأسئلة ويستوردها؛ يعيد (عدد الأسئلة، قيمة الصنف)."""
         self.goto(f"question/bank/importquestions/import.php?cmid={cmid}")
         info = self.js("""async ({xml, quizName}) => {
           const f = document.querySelector('form.mform');
@@ -222,7 +224,7 @@ class TaqniBrowser:
           const pick = opts.find(o => o.text.includes(quizName.slice(0, 25)) && /Default for|الافتراضي/.test(o.text))
                     || opts.find(o => o.text.includes(quizName.slice(0, 25)));
           if (pick) sel.value = pick.value;
-          return {upload: up.error || up.file || JSON.stringify(up).slice(0, 200), category: pick ? pick.text : null, repo};
+          return {upload: up.error || up.file || JSON.stringify(up).slice(0, 200), category: pick ? pick.text : null, value: pick ? pick.value : null};
         }""", {"xml": xml, "quizName": quiz_name})
         if not info.get("category"):
             raise PlatformError("لم يُعثر على صنف أسئلة الاختبار في صفحة الاستيراد.")
@@ -235,31 +237,59 @@ class TaqniBrowser:
         m = re.search(r"(?:Importing|استيراد)\s+(\d+)", text)
         if not m:
             raise PlatformError("لم تؤكد المنصة استيراد الأسئلة: " + text[:300])
-        return int(m.group(1))
+        return int(m.group(1)), info["value"]
 
-    def add_bank_questions(self, cmid: int, quiz_name: str) -> int:
+    def _slots(self, cmid: int) -> int:
+        self.goto(f"mod/quiz/edit.php?cmid={cmid}")
+        return self.page.locator("li.slot").count()
+
+    def add_bank_questions(self, cmid: int, quiz_name: str, category: str | None = None) -> int:
+        """يضيف كل أسئلة صنف الاختبار إلى الاختبار.
+        الطريقة الأولى: نفس الطلب الذي ترسله نافذة «from question bank» (add=1 مع أرقام الأسئلة).
+        الطريقة الثانية (احتياط): النقر في نافذة الحوار نفسها."""
+        before = self._slots(cmid)
+        if category:
+            res = self.js("""async ({cmid, cat}) => {
+              const g = async u => new DOMParser().parseFromString(await (await fetch(M.cfg.wwwroot + u)).text(), 'text/html');
+              const d = await g(`/question/edit.php?cmid=${cmid}&cat=${encodeURIComponent(cat)}&qperpage=1000`);
+              const ids = [...new Set([...d.querySelectorAll('input[type=checkbox]')].map(i => i.name).filter(n => /^q\\d+$/.test(n)))];
+              if (!ids.length) return {ids: 0};
+              const fd = new URLSearchParams({cmid, sesskey: M.cfg.sesskey, add: '1', addonpage: '0'});
+              ids.forEach(n => fd.append(n, '1'));
+              const r = await fetch(M.cfg.wwwroot + '/mod/quiz/edit.php?cmid=' + cmid, {method: 'POST', body: fd});
+              return {ids: ids.length, status: r.status};
+            }""", {"cmid": cmid, "cat": category})
+            slots = self._slots(cmid)
+            self.log("info", f"وُجد {res.get('ids', 0)} سؤالًا في صنف الاختبار، وأصبح في الاختبار {slots}")
+            if slots > before:
+                return slots
+            self.log("warn", "لم تنجح الإضافة المباشرة؛ أجرّب عبر نافذة بنك الأسئلة")
+        return self._add_via_modal(cmid, quiz_name)
+
+    def _add_via_modal(self, cmid: int, quiz_name: str) -> int:
         p = self.page
         self.goto(f"mod/quiz/edit.php?cmid={cmid}")
         p.get_by_role("button", name=re.compile(r"^\s*(Add|إضافة|أضف)\s*$")).first.click()
         p.get_by_text(re.compile(r"from question bank|من بنك الأسئلة")).first.click()
         modal = p.locator(".modal.show")
         modal.wait_for()
+        p.wait_for_load_state("networkidle")
+        key = quiz_name.strip()[:12]
         box = modal.get_by_placeholder(re.compile(r"Type or select|اكتب أو اختر"))
         box.click()
-        box.fill(quiz_name[:20])
-        p.wait_for_timeout(1500)
-        modal.get_by_role("option", name=re.compile(re.escape(quiz_name[:20]))).first.click()
+        box.fill(key)
+        opt = modal.get_by_role("option", name=re.compile(re.escape(key)))
+        opt.first.wait_for(timeout=15000)
+        opt.first.click()
         modal.get_by_role("button", name=re.compile(r"Apply filters|تطبيق")).click()
-        p.wait_for_timeout(2500)
-        modal = p.locator(".modal.show")
-        modal.locator("#qbheadercheckbox").check()
-        n_sel = modal.locator("input[type=checkbox][name^=q]:checked").count() - 1
-        modal.get_by_role("button", name=re.compile(r"Add selected questions|أضف|إضافة")).last.click()
+        p.wait_for_load_state("networkidle")
+        head = p.locator(".modal.show #qbheadercheckbox")
+        head.wait_for(timeout=30000)
+        head.check()
+        p.locator(".modal.show").get_by_role("button", name=re.compile(r"Add selected questions|أضف الأسئلة|إضافة الأسئلة")).last.click()
         p.wait_for_load_state("domcontentloaded")
         p.wait_for_timeout(1500)
-        slots = p.locator("li.slot").count()
-        self.log("info", f"حُدّد {max(n_sel, 0)} سؤالًا وأصبح في الاختبار {slots}")
-        return slots
+        return self._slots(cmid)
 
     def set_max_grade(self, cmid: int, value: float):
         p = self.page

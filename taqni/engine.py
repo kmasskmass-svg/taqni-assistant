@@ -140,10 +140,10 @@ class Engine:
             "shuffle_answers": bool(settings.get("shuffle_answers", True)), "seb": bool(settings.get("seb"))})
         self._l("ok", f"أُنشئ الاختبار (رقم {cmid})")
         self._l("step", f"٢ من ٦ — استيراد {len(questions)} سؤالًا إلى بنك الأسئلة")
-        n = b.import_xml(cmid, xml, name)
+        n, category = b.import_xml(cmid, xml, name)
         self._l("ok", f"استوردت المنصة {n} سؤالًا")
         self._l("step", "٣ من ٦ — إضافة الأسئلة إلى الاختبار")
-        slots = b.add_bank_questions(cmid, name)
+        slots = b.add_bank_questions(cmid, name, category)
         if slots != len(questions):
             self._l("warn", f"في الاختبار {slots} سؤالًا والمتوقع {len(questions)}")
         self._l("step", f"٤ من ٦ — ضبط الدرجة النهائية على {settings['max_grade']}")
