@@ -104,9 +104,12 @@ async function selectCourse(id) {
   for (const sel of [$("#qSection"), $("#aSection")]) sel.innerHTML = `<option value="">جارٍ تحميل الأقسام…</option>`;
   try {
     const secs = S.sections[id] || (S.sections[id] = await runJob("/api/sections", {courseid: id}));
-    const opt = (pref) => secs.map(s => `<option value="${s.num}" ${pref.test(s.name) ? "selected" : ""}>${esc(s.name)}</option>`).join("");
-    $("#qSection").innerHTML = opt(/الاختبارات|اختبار/);
-    $("#aSection").innerHTML = opt(/الواجبات|واجب/);
+    const opt = (prefs) => {
+      const pick = (prefs.map(re => secs.find(s => re.test(s.name.trim()))).find(Boolean) || secs[0] || {}).num;
+      return secs.map(s => `<option value="${s.num}" ${s.num === pick ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+    };
+    $("#qSection").innerHTML = opt([/^الاختبارات$/, /^الاختبار/, /اختبار/]);
+    $("#aSection").innerHTML = opt([/^الواجبات$/, /^الواجب/, /واجب/]);
   } catch (e) { toast(e.message, true); }
   updateButtons(); renderChecks();
 }
