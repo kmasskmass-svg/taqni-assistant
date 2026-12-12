@@ -8,7 +8,9 @@
     * أن يكون الخيار الصحيح بخط عريض أو مظلَّلًا أو مسطَّرًا أو ملوَّنًا في ملف Word
     * علامة ✓ أو ✔ أو * أو ← أو (صحيح) بجانب الخيار الصحيح
     * مفتاح إجابة في آخر الملف:  مفتاح الإجابة: 1د 2ب 3أ ...
-    * سؤال صح/خطأ ينتهي بـ  ← صح  أو  (خطأ)
+    * نجمة قبل حرف الخيار الصحيح:  *ب- ...
+    * سؤال صح/خطأ: خياران  أ- صح  ب- خطأ  مع نجمة قبل الصحيح، أو  ← صح  في آخر العبارة
+    * سؤال مقالي: نص السؤال ثم الإجابة النموذجية بين قوسين في آخره
 
 درجة السؤال (اختياري): (درجتان) أو (2 درجة) أو [2] في سطر السؤال.
 """
@@ -23,7 +25,7 @@ LETTER_ALIASES = {"ا": "أ", "إ": "أ", "آ": "أ", "أ": "أ", "ب": "ب", "�
                   "a": "أ", "b": "ب", "c": "ج", "d": "د", "e": "هـ", "A": "أ", "B": "ب", "C": "ج", "D": "د", "E": "هـ"}
 
 Q_START = re.compile(r"^\s*(?:س\s*)?(\d{1,3})\s*[-–—ـ.)\]:/]\s*(.*)$")
-OPT_SPLIT = re.compile(r"(?:^|\s)(هـ|[أابجدهوabcdeABCDE])\s*[-–—ـ.)]\s*")
+OPT_SPLIT = re.compile(r"(?:^|\s)(\*?)\s*(هـ|[أابجدهوabcdeABCDE])\s*[-–—ـ.)]\s*")
 MARK_CHARS = re.compile(r"\s*(?:[✓✔☑*]|←\s*(?:الصحيحة|الصحيح|صحيحة|صحيح)?|\((?:صحيح|صحيحة|الإجابة)\))\s*$")
 TF_TRUE = re.compile(r"(?:←|=>|:)?\s*\(?\s*(صح|صحيح|صحيحة|True|T)\s*\)?\s*[.]?\s*$")
 TF_FALSE = re.compile(r"(?:←|=>|:)?\s*\(?\s*(خطأ|خاطئ|خاطئة|False|F)\s*\)?\s*[.]?\s*$")
@@ -42,10 +44,11 @@ TYPE_HINT = re.compile(r"\((?:اختيار من متعدد|اختر|صح\s*/\s*�
 class Question:
     number: int
     text: str
-    kind: str = "multichoice"          # multichoice | truefalse
+    kind: str = "multichoice"          # multichoice | truefalse | essay
     options: list[str] = field(default_factory=list)
     correct: int | None = None          # index in options; for truefalse 0=صح 1=خطأ
     mark: float | None = None
+    answer: str | None = None           # الإجابة النموذجية للسؤال المقالي
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self):
@@ -72,6 +75,8 @@ def _extract_mark(text: str) -> tuple[str, float | None]:
     # قوس فيه نوع السؤال ودرجته معًا: (اختيار من متعدد – درجتان)
     for m in re.finditer(r"\(([^)]*)\)", text):
         inner = m.group(1)
+        if len(inner) > 30:
+            continue
         val = None
         n = re.search(r"(\d+(?:\.\d+)?)\s*(?:درجة|درجات)", inner)
         if n:
@@ -153,8 +158,8 @@ def _split_options(segments: list[Segment]) -> list[tuple[str, str, bool]]:
         start, end = m.end(), matches[i + 1].start() if i + 1 < len(matches) else len(full)
         raw = full[start:end]
         marked_chars = [marks[k] for k in range(start, end) if not full[k].isspace()]
-        is_marked = bool(marked_chars) and sum(marked_chars) / len(marked_chars) > 0.6
-        res.append((LETTER_ALIASES.get(m.group(1), m.group(1)), raw, is_marked))
+        is_marked = bool(m.group(1)) or (bool(marked_chars) and sum(marked_chars) / len(marked_chars) > 0.6)
+        res.append((LETTER_ALIASES.get(m.group(2), m.group(2)), raw, is_marked))
     return res
 
 
@@ -209,13 +214,23 @@ def parse(paragraphs: list[list[Segment]]) -> dict:
     for q in questions:
         if not q.options:
             m_true, m_false = TF_TRUE.search(q.text), TF_FALSE.search(q.text)
-            q.kind = "truefalse"
-            q.options = ["صح", "خطأ"]
-            if m_true:
-                q.correct, q.text = 0, q.text[: m_true.start()].rstrip(" ←:.")
-            elif m_false:
-                q.correct, q.text = 1, q.text[: m_false.start()].rstrip(" ←:.")
-        elif len(q.options) == 2 and set(o.strip() for o in q.options) <= {"صح", "خطأ", "صحيح", "خاطئ"}:
+            m_essay = re.search(r"\(([^()]+)\)\s*[.؟?]?\s*$", q.text)
+            if m_true or m_false:
+                q.kind = "truefalse"
+                q.options = ["صح", "خطأ"]
+                if m_true:
+                    q.correct, q.text = 0, q.text[: m_true.start()].rstrip(" ←:.")
+                else:
+                    q.correct, q.text = 1, q.text[: m_false.start()].rstrip(" ←:.")
+            else:
+                # مقالي: السؤال ثم الإجابة النموذجية بين قوسين
+                q.kind = "essay"
+                if m_essay:
+                    q.answer = m_essay.group(1).strip()
+                    q.text = q.text[: m_essay.start()].rstrip()
+                else:
+                    q.warnings.append("سؤال مقالي بلا إجابة نموذجية بين قوسين")
+        elif len(q.options) == 2 and set(o.strip(" .،") for o in q.options) <= {"صح", "خطأ", "صحيح", "خاطئ"}:
             q.kind = "truefalse"
             q.correct = None if q.correct is None else (0 if q.options[q.correct].strip().startswith("صح") else 1)
             q.options = ["صح", "خطأ"]
@@ -227,7 +242,7 @@ def parse(paragraphs: list[list[Segment]]) -> dict:
                 q.correct = LETTERS.index(v)
         if q.kind == "multichoice" and len(q.options) < 2:
             q.warnings.append("عدد الخيارات أقل من اثنين")
-        if q.correct is None:
+        if q.correct is None and q.kind != "essay":
             q.warnings.append("لم تُحدَّد الإجابة الصحيحة")
         q.text = q.text.strip()
 

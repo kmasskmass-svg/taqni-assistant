@@ -13,6 +13,19 @@ def build_xml(questions: list[dict], default_mark: float = 1.0, shuffle_answers:
     for i, q in enumerate(questions, 1):
         mark = q.get("mark") or default_mark
         name = f"س{i:02d} - {q['text'][:60]}"
+        if q.get("kind") == "essay":
+            out.append(
+                f'<question type="essay"><name><text>{escape(name)}</text></name>'
+                f'<questiontext format="html"><text>{_p(q["text"])}</text></questiontext>'
+                f'<generalfeedback format="html"><text></text></generalfeedback>'
+                f"<defaultgrade>{mark:g}</defaultgrade><penalty>0</penalty><hidden>0</hidden>"
+                "<responseformat>editor</responseformat><responserequired>1</responserequired>"
+                "<responsefieldlines>8</responsefieldlines><attachments>0</attachments><attachmentsrequired>0</attachmentsrequired>"
+                f'<graderinfo format="html"><text>{_p(q.get("answer") or "")}</text></graderinfo>'
+                '<responsetemplate format="html"><text></text></responsetemplate>'
+                "</question>"
+            )
+            continue
         if q.get("correct") is None:
             raise ValueError(f"السؤال {i} بلا إجابة صحيحة")
         if q.get("kind") == "truefalse":
