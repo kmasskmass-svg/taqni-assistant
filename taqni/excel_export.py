@@ -105,6 +105,8 @@ def write_workbook(path: str, sheets: list[dict]) -> str:
         ws.freeze_panes = "D5"
         ws.print_options.horizontalCentered = True
         ws.page_setup.orientation = "landscape"
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
     wb.save(path)
     return path
