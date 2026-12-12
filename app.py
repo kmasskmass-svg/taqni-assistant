@@ -111,7 +111,7 @@ def create_app(engine: Engine, demo: bool) -> Flask:
     @app.post("/api/quiz")
     def quiz():
         d = request.json
-        bad = [i + 1 for i, q in enumerate(d["questions"]) if q.get("correct") is None]
+        bad = [i + 1 for i, q in enumerate(d["questions"]) if q.get("correct") is None and q.get("kind") != "essay"]
         if bad:
             return jsonify({"error": f"حدّد الإجابة الصحيحة للأسئلة: {', '.join(map(str, bad))}"}), 400
         return jsonify({"job": engine.submit("quiz", courseid=int(d["courseid"]), section=int(d["section"]),
