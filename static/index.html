@@ -51,14 +51,44 @@
     </header>
 
     <nav class="tabs" role="tablist">
-      <button role="tab" class="tab active" data-tab="quiz">اختبار جديد</button>
-      <button role="tab" class="tab" data-tab="assign">واجب جديد</button>
+      <button role="tab" class="tab active" data-tab="sections">أقسام الشعبة</button>
       <button role="tab" class="tab" data-tab="grades">الدرجات والأسماء</button>
       <button role="tab" class="tab" data-tab="bag">من الحقيبة التدريبية</button>
     </nav>
 
-    <!-- ---------- الاختبار ---------- -->
-    <section class="panel active" id="tab-quiz">
+    <!-- ---------- أقسام الشعبة ---------- -->
+    <section class="panel active" id="tab-sections">
+      <div class="sec-head">
+        <p class="hint" id="secHint">اختر شعبة من القائمة الجانبية لتظهر أقسامها.</p>
+        <button class="btn btn-ghost small" id="btnSecReload" hidden>تحديث الأقسام</button>
+      </div>
+      <div class="sec-grid" id="secGrid"></div>
+
+      <div class="act" id="act" hidden>
+        <div class="act-head">
+          <div><p class="course-kicker">الرفع إلى قسم</p><h3 id="actTitle"></h3></div>
+          <label class="inline">نوع الرفع
+            <select id="actKind">
+              <option value="quiz">اختبار</option>
+              <option value="homework">واجب بأسئلة</option>
+              <option value="assign">واجب يسلّم فيه المتدرب ملفًا</option>
+              <option value="teams">فصل افتراضي (Teams)</option>
+              <option value="file">ملف</option>
+            </select>
+          </label>
+        </div>
+
+      <!-- اختبار أو واجب بأسئلة -->
+    <div class="sub" id="actQuiz" hidden>
+      <div class="qtypes">
+        <span class="qtypes-l">نوع الأسئلة</span>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="qtype" value="objective" checked><span>اختيار من متعدد وصح وخطأ</span></label>
+          <label><input type="radio" name="qtype" value="essay"><span>مقالي</span></label>
+          <label><input type="radio" name="qtype" value="both"><span>الاثنان</span></label>
+        </div>
+        <button class="link-btn" id="toAssign" hidden>أو واجب يسلّم فيه المتدرب ملفًا</button>
+      </div>
       <ol class="flow">
         <li class="stage" id="stQuestions">
           <div class="stage-head"><span class="num">١</span><h3>الأسئلة</h3><span class="stage-sum" id="qSummary"></span></div>
@@ -97,8 +127,8 @@
         <li class="stage" id="stSettings">
           <div class="stage-head"><span class="num">٢</span><h3>الإعدادات</h3></div>
           <div class="stage-body grid">
-            <label class="f wide">اسم الاختبار<input id="qName" placeholder="اختبار قصير - الوحدة الثانية"></label>
-            <label class="f">القسم في صفحة المقرر<select id="qSection"><option value="">اختر شعبة أولًا</option></select></label>
+            <label class="f wide"><span id="qNameLbl">اسم الاختبار</span><input id="qName" placeholder="اختبار قصير - الوحدة الثانية"></label>
+            <label class="f" hidden>القسم في صفحة المقرر<select id="qSection"><option value="">اختر شعبة أولًا</option></select></label>
             <label class="f">يفتح<input type="datetime-local" id="qOpen"></label>
             <label class="f">يغلق<input type="datetime-local" id="qClose"></label>
             <label class="f">المدة بالدقائق<input type="number" id="qMinutes" min="1" value="60"></label>
@@ -127,14 +157,14 @@
           </div>
         </li>
       </ol>
-    </section>
+    </div>
 
     <!-- ---------- الواجب ---------- -->
-    <section class="panel" id="tab-assign">
-      <p class="note-exp">رفع الواجبات مبني على دليل المنصة ولم يُجرَّب بعد على حسابك. بعد الإنشاء تعرض الأداة الإعدادات كما حفظتها المنصة لتتأكد منها.</p>
+    <div class="sub" id="actAssign" hidden>
+      <p class="note-exp">واجب يسلّم فيه المتدرب ملفًا أو نصًّا. بعد الإنشاء تعرض الأداة الإعدادات كما حفظتها المنصة لتتأكد منها.</p>
       <div class="grid card">
         <label class="f wide">عنوان الواجب<input id="aName" placeholder="الواجب الثالث – الحلقات التكرارية"></label>
-        <label class="f">القسم في صفحة المقرر<select id="aSection"><option value="">اختر شعبة أولًا</option></select></label>
+        <label class="f" hidden>القسم في صفحة المقرر<select id="aSection"><option value="">اختر شعبة أولًا</option></select></label>
         <label class="f">الدرجة القصوى<input type="number" id="aMax" min="1" value="10"></label>
         <label class="f wide">الوصف (يظهر في صفحة المقرر)<textarea id="aIntro" rows="2"></textarea></label>
         <label class="f wide">تعليمات الواجب<textarea id="aInstr" rows="4"></textarea></label>
@@ -159,6 +189,42 @@
         <button class="btn btn-primary" id="btnAssign" disabled>إنشاء الواجب</button>
       </div>
       <div class="result" id="assignResult" hidden></div>
+    </div>
+
+
+        <!-- فصل افتراضي -->
+        <div class="sub" id="actTeams" hidden>
+          <div class="grid card">
+            <label class="f wide">عنوان المحاضرة<input id="tName" placeholder="محاضرة التكاليف الساعة 10:30"></label>
+            <div class="seg wide" role="radiogroup">
+              <label><input type="radio" name="tmode" value="new" checked><span>إنشاء اجتماع جديد</span></label>
+              <label><input type="radio" name="tmode" value="link"><span>لدي رابط اجتماع</span></label>
+            </div>
+            <p class="hint wide" id="tNewHint">تُفتح نافذة المتصفح على نموذج المنصة وفيه أداة Teams: اختر فيها التاريخ والوقت واضغط إنشاء. تنتظر الأداة حتى يظهر الرابط، ثم تحفظ النشاط وتعرض الرابط هنا.</p>
+            <label class="f wide" id="tUrlWrap" hidden>رابط اجتماع Teams<input id="tUrl" dir="ltr" placeholder="https://teams.microsoft.com/l/meetup-join/..."></label>
+            <label class="f wide">وصف (اختياري)<textarea id="tIntro" rows="2"></textarea></label>
+            <div class="toggles wide"><label class="tog"><input type="checkbox" id="tVisible"><span>ظاهر للمتدربين فور إنشائه</span></label></div>
+          </div>
+          <div class="actions"><button class="btn btn-primary" id="btnTeams" disabled>إنشاء الفصل الافتراضي</button></div>
+          <div class="result" id="teamsResult" hidden></div>
+        </div>
+
+        <!-- ملف -->
+        <div class="sub" id="actFile" hidden>
+          <div class="grid card">
+            <label class="drop small wide" id="fDrop">
+              <input type="file" id="fInput" multiple>
+              <strong>الملفات المراد رفعها</strong>
+              <span id="fList">اسحب الملفات هنا أو اضغط لاختيارها</span>
+            </label>
+            <label class="f wide">الاسم الظاهر للمتدربين<input id="fName" placeholder="لملف واحد فقط؛ مع عدة ملفات يُستعمل اسم كل ملف"></label>
+            <label class="f wide">وصف (اختياري)<textarea id="fIntro" rows="2"></textarea></label>
+            <div class="toggles wide"><label class="tog"><input type="checkbox" id="fVisible"><span>ظاهر للمتدربين فور الرفع</span></label></div>
+          </div>
+          <div class="actions"><button class="btn btn-primary" id="btnFile" disabled>رفع الملفات</button></div>
+          <div class="result" id="fileResult" hidden></div>
+        </div>
+      </div>
     </section>
 
     <!-- ---------- الدرجات ---------- -->

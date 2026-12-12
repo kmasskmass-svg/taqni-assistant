@@ -213,3 +213,28 @@ a.btn{text-decoration:none;display:inline-block}
 .fmt ul{margin:8px 0 0;padding-inline-start:20px;display:grid;gap:6px}
 .fmt code{background:#F1F5F3;border:1px solid var(--rule);border-radius:4px;padding:0 5px;font-family:inherit}
 @media (max-width:760px){.essay-ans{margin:8px 0 0}}
+
+/* ---------------- أقسام الشعبة ---------------- */
+.sec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.btn.small{padding:6px 12px;font-size:14px}
+.sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.secard{position:relative;text-align:start;background:var(--sheet);border:1.5px solid var(--rule);border-radius:var(--r-md);padding:12px 14px 12px;cursor:pointer;display:grid;gap:6px;min-height:104px;transition:border-color .15s}
+.secard:hover{border-color:var(--board)}
+.secard.sel{border-color:var(--board);box-shadow:inset 0 0 0 1.5px var(--board);background:#F3F8F6}
+.secard .sn{font-weight:600;font-size:15px;line-height:1.4}
+.secard .sk{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;justify-self:start}
+.sk.quiz{background:#E6EEF9;color:#24508A}.sk.homework{background:#EFE7F7;color:#5B3A86}
+.sk.teams{background:#E4F1EA;color:#1F6B45}.sk.file{background:#F2EFE6;color:#6A5420}
+.secard .si{font-size:12.5px;color:var(--ink-2);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.act{margin-top:18px;border-top:2px solid var(--ink);padding-top:16px}
+.act-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.act-head h3{font-family:var(--display);font-size:24px;margin:0}
+.act-head select{border:1.5px solid var(--rule);border-radius:var(--r-sm);padding:6px 10px;background:#fff}
+.qtypes{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.qtypes-l{font-weight:600;font-size:14px;color:var(--ink-2)}
+.link-btn{background:none;border:0;color:var(--board);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:14px;padding:4px}
+.seg.wide{grid-column:1/-1;justify-self:start}
+.linkbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.linkbox input{flex:1;min-width:260px;direction:ltr;border:1.5px solid var(--rule);border-radius:var(--r-sm);padding:8px 10px;background:#F6F8F7;font-size:13px}
+
+.grid .wide{grid-column:1/-1}

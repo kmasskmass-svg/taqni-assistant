@@ -102,8 +102,11 @@ async function selectCourse(id) {
   $("#qConfirm").checked = false;
   $$("#gradePick input").forEach(i => i.checked = +i.value === id);
   for (const sel of [$("#qSection"), $("#aSection")]) sel.innerHTML = `<option value="">جارٍ تحميل الأقسام…</option>`;
+  $("#act").hidden = true; S.sec = null;
+  $("#secHint").textContent = "جارٍ عرض أقسام الشعبة…"; $("#secGrid").innerHTML = "";
   try {
     const secs = S.sections[id] || (S.sections[id] = await runJob("/api/sections", {courseid: id}));
+    S.secs = secs; renderSections();
     const opt = (prefs) => {
       const pick = (prefs.map(re => secs.find(s => re.test(s.name.trim()))).find(Boolean) || secs[0] || {}).num;
       return secs.map(s => `<option value="${s.num}" ${s.num === pick ? "selected" : ""}>${esc(s.name)}</option>`).join("");
@@ -112,6 +115,104 @@ async function selectCourse(id) {
     $("#aSection").innerHTML = opt([/^الواجبات$/, /^الواجب/, /واجب/]);
   } catch (e) { toast(e.message, true); }
   updateButtons(); renderChecks();
+}
+
+/* ---------------------------------------------------------------- sections */
+const KIND = {quiz: "اختبار", homework: "واجب", teams: "فصل افتراضي", file: "ملفات"};
+const MODN = {quiz: "اختبار", resource: "ملف", msteams: "Teams", forum: "منتدى", assign: "واجب", page: "صفحة", url: "رابط", folder: "مجلد"};
+function kindOf(sec) {
+  const n = sec.name;
+  if (/افتراضي|تيمز|teams|محاضر/i.test(n) || (sec.mods.length && sec.mods.every(m => m === "msteams"))) return "teams";
+  if (/واجب/.test(n)) return "homework";
+  if (/اختبار|مراجعة/.test(n)) return "quiz";
+  return "file";
+}
+function renderSections() {
+  const secs = S.secs || [];
+  $("#secHint").textContent = secs.length ? `${AR(secs.length)} قسمًا. اختر القسم الذي تريد الرفع إليه.` : "لم تُقرأ أقسام لهذه الشعبة.";
+  $("#btnSecReload").hidden = !secs.length;
+  $("#secGrid").innerHTML = secs.map(sec => {
+    const k = kindOf(sec), cnt = sec.mods.length;
+    const types = [...new Set(sec.mods)].map(m => MODN[m] || m).join("، ");
+    return `<button class="secard${S.sec?.num === sec.num ? " sel" : ""}" data-n="${sec.num}">
+      <span class="sk ${k}">${KIND[k]}</span>
+      <span class="sn">${esc(sec.name)}</span>
+      <span class="si">${cnt ? `${cnt === 1 ? "نشاط واحد" : cnt === 2 ? "نشاطان" : AR(cnt) + (cnt < 11 ? " أنشطة" : " نشاطًا")} (${esc(types)})${sec.items?.length ? ": " + sec.items.slice(0, 2).map(esc).join("، ") : ""}` : "فارغ"}</span>
+    </button>`;
+  }).join("");
+  $$(".secard").forEach(b => b.onclick = () => openSection(+b.dataset.n));
+}
+function openSection(num) {
+  S.sec = S.secs.find(x => x.num === num);
+  $$(".secard").forEach(b => b.classList.toggle("sel", +b.dataset.n === num));
+  $("#act").hidden = false;
+  $("#actTitle").textContent = S.sec.name;
+  $("#qSection").value = String(num); $("#aSection").value = String(num);
+  $("#actKind").value = kindOf(S.sec);
+  showKind($("#actKind").value);
+  $("#act").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function showKind(k) {
+  const map = {quiz: "actQuiz", homework: "actQuiz", assign: "actAssign", teams: "actTeams", file: "actFile"};
+  $$(".sub").forEach(x => x.hidden = x.id !== map[k]);
+  const hw = k === "homework";
+  $("#qNameLbl").textContent = hw ? "اسم الواجب" : "اسم الاختبار";
+  $("#qName").placeholder = hw ? "الواجب الثالث - الوحدة الثانية" : "اختبار قصير - الوحدة الثانية";
+  $("#toAssign").hidden = !hw;
+  S.created = false;
+  updateButtons(); renderChecks();
+}
+async function reloadSections() {
+  if (!S.course) return;
+  delete S.sections[S.course.id];
+  const keep = S.sec?.num;
+  try { S.secs = S.sections[S.course.id] = await runJob("/api/sections", {courseid: S.course.id}); renderSections(); if (keep != null) $$(".secard").forEach(b => b.classList.toggle("sel", +b.dataset.n === keep)); }
+  catch (e) { toast(e.message, true); }
+}
+
+/* ---------------------------------------------------------------- teams + files */
+async function createTeams() {
+  const mode = $("input[name=tmode]:checked").value;
+  const settings = {name: $("#tName").value.trim(), intro: $("#tIntro").value, visible: $("#tVisible").checked, url: mode === "link" ? $("#tUrl").value.trim() : ""};
+  if (settings.visible && !confirm("سيظهر الفصل الافتراضي للمتدربين فور إنشائه. هل تريد المتابعة؟")) return;
+  if (mode === "new") toast("انتقل إلى نافذة المتصفح وأنشئ الاجتماع من أداة Teams في أعلى النموذج");
+  $("#btnTeams").disabled = true;
+  try {
+    const r = await runJob("/api/teams", {courseid: S.course.id, section: S.sec.num, settings});
+    const box = $("#teamsResult"); box.hidden = false;
+    box.innerHTML = `<h4>أُنشئ «${esc(r.name)}»${r.visible ? "" : " (مخفي)"}</h4>
+      <div class="linkbox"><input readonly value="${esc(r.link || "")}" aria-label="رابط الاجتماع"><button class="btn btn-primary small" id="cpLink">نسخ الرابط</button></div>
+      <div class="actions">${r.visible ? "" : `<button class="btn btn-ok" id="showT">إظهار للمتدربين</button>`}<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener">فتحه في المنصة</a></div>`;
+    $("#cpLink").onclick = async () => { try { await navigator.clipboard.writeText(r.link); toast("نُسخ الرابط"); } catch { box.querySelector(".linkbox input").select(); toast("حدّد الرابط وانسخه بـ Ctrl+C"); } };
+    const b = $("#showT"); if (b) b.onclick = () => showActivity(r.cmid, b, "الفصل الافتراضي");
+    reloadSections();
+  } catch (e) { toast(e.message, true); }
+  updateButtons();
+}
+async function uploadFiles() {
+  const files = [...$("#fInput").files];
+  const settings = {name: $("#fName").value.trim(), intro: $("#fIntro").value, visible: $("#fVisible").checked};
+  if (settings.visible && !confirm(`ستظهر ${files.length > 1 ? "الملفات" : "الملف"} للمتدربين فور الرفع. هل تريد المتابعة؟`)) return;
+  const fd = new FormData();
+  fd.append("data", JSON.stringify({courseid: S.course.id, section: S.sec.num, settings}));
+  for (const f of files) fd.append("files", f);
+  $("#btnFile").disabled = true;
+  try {
+    const r = await runJob("/api/resource", fd, true);
+    const box = $("#fileResult"); box.hidden = false;
+    box.innerHTML = `<h4>رُفع ${AR(r.items.length)} ${r.items.length > 1 ? "ملفات" : "ملف"} إلى «${esc(S.sec.name)}»</h4><table class="vt">${r.items.map((it, i) =>
+      `<tr><th>${esc(it.name)}</th><td>${it.visible ? "ظاهر" : `مخفي <button class="link-btn" data-i="${i}">إظهار</button>`} — <a class="link" href="${esc(it.url)}" target="_blank" rel="noopener">فتح</a></td></tr>`).join("")}</table>`;
+    box.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => showActivity(r.items[+b.dataset.i].cmid, b, "الملف"));
+    $("#fInput").value = ""; $("#fList").textContent = "اسحب الملفات هنا أو اضغط لاختيارها";
+    reloadSections();
+  } catch (e) { toast(e.message, true); }
+  updateButtons();
+}
+async function showActivity(cmid, btn, label) {
+  if (!cmid) return toast("لم يُعرف رقم النشاط؛ أظهره من المنصة", true);
+  if (!confirm(`سيظهر ${label} للمتدربين. هل تريد المتابعة؟`)) return;
+  try { await runJob("/api/visibility", {cmid, visible: true}); btn.replaceWith(Object.assign(document.createElement("span"), {className: "hint", textContent: "أصبح ظاهرًا"})); }
+  catch (e) { toast(e.message, true); }
 }
 
 /* ---------------------------------------------------------------- questions */
@@ -167,6 +268,11 @@ function renderChecks() {
   const out = [];
   const qs = S.questions, max = parseFloat($("#qMax").value);
   if (!S.course) out.push(["bad", "اختر الشعبة من القائمة الجانبية."]);
+  if (S.course && !S.sec) out.push(["bad", "اختر القسم الذي سيُرفع إليه."]);
+  const qt = ($("input[name=qtype]:checked") || {}).value || "both";
+  const ess = qs.filter(q => q.kind === "essay").length, obj = qs.length - ess;
+  if (qt === "objective" && ess) out.push(["bad", `اخترت «اختيار من متعدد وصح وخطأ» وفي الأسئلة ${AR(ess)} مقالي. احذفها من الملف أو اختر «الاثنان».`]);
+  if (qt === "essay" && obj) out.push(["bad", `اخترت «مقالي» وفي الأسئلة ${AR(obj)} من نوع الاختيار أو صح وخطأ. اختر «الاثنان» أو عدّل الملف.`]);
   if (!qs.length) out.push(["bad", "لم تُضف أسئلة بعد."]);
   const miss = qs.map((q, i) => q.correct == null && q.kind !== "essay" ? i + 1 : 0).filter(Boolean);
   if (miss.length) out.push(["bad", `أسئلة بلا إجابة صحيحة: ${miss.map(AR).join("، ")}.`]);
@@ -202,6 +308,11 @@ function updateButtons() {
   $("#btnQuiz").textContent = S.created ? "أُنشئ الاختبار — حمّل ملف أسئلة جديدًا لإنشاء غيره" : "إنشاء الاختبار مخفيًّا";
   $("#btnAssign").disabled = busy || !ok || !$("#aName").value.trim() || !$("#aDue").value;
   $("#btnGrades").disabled = busy || !S.state.session || !$$("#gradePick input:checked").length;
+  const okSec = ok && !!S.sec;
+  if ($("#btnTeams")) $("#btnTeams").disabled = busy || !okSec || !$("#tName").value.trim() || ($("input[name=tmode]:checked").value === "link" && !/^https:\/\/teams\.microsoft\.com\//.test($("#tUrl").value.trim()));
+  if ($("#btnFile")) $("#btnFile").disabled = busy || !okSec || !$("#fInput").files.length;
+  $("#btnAssign").disabled = $("#btnAssign").disabled || !S.sec;
+  if (S.sec) $("#btnQuiz").textContent = S.created ? "أُنشئ — حمّل أسئلة جديدة لإنشاء غيره" : ($("#actKind").value === "homework" ? "إنشاء الواجب مخفيًّا" : "إنشاء الاختبار مخفيًّا");
 }
 
 /* ---------------------------------------------------------------- quiz submit */
@@ -217,6 +328,7 @@ async function createQuiz() {
     const v = await runJob("/api/quiz", {courseid: S.course.id, section: +$("#qSection").value, settings, questions: S.questions});
     S.created = true;
     showQuizResult(v, settings);
+    reloadSections();
     toast("اكتمل إنشاء الاختبار");
   } catch (e) { toast(e.message, true); }
   updateButtons();
@@ -354,7 +466,20 @@ function init() {
   ad.addEventListener("drop", e => { $("#aFilesInput").files = e.dataTransfer.files; $("#aFilesInput").onchange(); });
   $("#btnAssign").onclick = createAssign;
   $("#btnGrades").onclick = exportGrades;
-  $("#haveTeacher").onclick = () => $(".tab[data-tab=quiz]").click();
+  $("#haveTeacher").onclick = () => { $(".tab[data-tab=sections]").click(); toast("اختر قسم الاختبارات أو الواجبات ثم اسحب نسخة المدرب"); };
+  $("#actKind").onchange = () => showKind($("#actKind").value);
+  $("#toAssign").onclick = () => { $("#actKind").value = "assign"; showKind("assign"); };
+  $("#btnSecReload").onclick = reloadSections;
+  $$("input[name=qtype]").forEach(r => r.onchange = renderChecks);
+  $$("input[name=tmode]").forEach(r => r.onchange = () => { const l = $("input[name=tmode]:checked").value === "link"; $("#tUrlWrap").hidden = !l; $("#tNewHint").hidden = l; updateButtons(); });
+  for (const id of ["tName", "tUrl"]) $("#" + id).addEventListener("input", updateButtons);
+  $("#btnTeams").onclick = createTeams;
+  $("#btnFile").onclick = uploadFiles;
+  const fd = $("#fDrop");
+  $("#fInput").onchange = () => { $("#fList").textContent = [...$("#fInput").files].map(f => f.name).join("، ") || "اسحب الملفات هنا أو اضغط لاختيارها"; updateButtons(); };
+  ["dragenter", "dragover"].forEach(ev => fd.addEventListener(ev, e => { e.preventDefault(); fd.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => fd.addEventListener(ev, e => { e.preventDefault(); fd.classList.remove("over"); }));
+  fd.addEventListener("drop", e => { $("#fInput").files = e.dataTransfer.files; $("#fInput").onchange(); });
   refreshState(); pollLog(); renderChecks();
   setInterval(refreshState, 4000);
 }
