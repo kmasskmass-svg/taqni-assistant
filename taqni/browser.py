@@ -88,16 +88,45 @@ class TaqniBrowser:
             self.stop()
             self.start()
 
+    def _settle(self, timeout_ms: int = 20000):
+        """ينتظر حتى تهدأ الصفحة. المنصة قد تحوّل تلقائيًّا إلى صفحة Microsoft ثم تعود (الدخول الموحد الصامت)."""
+        deadline = time.time() + timeout_ms / 1000
+        while time.time() < deadline:
+            try:
+                self.page.wait_for_load_state("networkidle", timeout=4000)
+            except Exception:
+                pass
+            if "login.microsoftonline.com" not in self.page.url:
+                return
+            time.sleep(0.8)
+
+    def _logged_in_here(self) -> bool:
+        """هل الصفحة الحالية لمستخدم مسجّل؟ (Moodle يضع الصنف notloggedin لغير المسجّلين)"""
+        if not self.page.url.startswith(self.site):
+            return False
+        try:
+            # قالب المنصة (learn) يعرض الصفحات للزائر دون الصنف notloggedin، لكن بزر «تسجيل الدخول»
+            return bool(self.js("""() => !!window.M && !document.body.classList.contains('notloggedin')
+                && !document.querySelector('a[href*="/login/index.php"], .learn-navbar__btn--guest-login')"""))
+        except Exception:
+            return False
+
     def goto(self, path: str):
         self._ensure_page()
         url = path if path.startswith("http") else f"{self.site}/{path.lstrip('/')}"
-        self.page.goto(url, wait_until="domcontentloaded")
+        try:
+            self.page.goto(url, wait_until="domcontentloaded")
+        except Exception as e:
+            if "interrupted by another navigation" not in str(e):
+                raise
+        self._settle()
         self._check_session()
 
     def _check_session(self):
         u = self.page.url
-        if "login.microsoftonline.com" in u or "/login/index.php" in u or "/auth/saml2/" in u:
-            raise PlatformError("انتهت جلسة الدخول. اضغط «اتصال» وسجّل الدخول من جديد.")
+        if ("login.microsoftonline.com" in u or "/login/index.php" in u or "/auth/saml2/" in u
+                or not self._logged_in_here()):
+            raise PlatformError("جلسة الدخول غير قائمة. اضغط «اتصال بالمنصة» وسجّل الدخول في نافذة المتصفح.")
 
     def js(self, code: str, arg=None):
         return self.page.evaluate(code, arg)
@@ -105,21 +134,37 @@ class TaqniBrowser:
     # ================================================================ login
     def is_logged_in(self) -> bool:
         self._ensure_page()
-        self.page.goto(f"{self.site}/my/courses.php", wait_until="domcontentloaded")
-        return "/my/" in self.page.url and "login" not in self.page.url
+        try:
+            self.page.goto(f"{self.site}/my/courses.php", wait_until="domcontentloaded")
+        except Exception as e:
+            if "interrupted by another navigation" not in str(e):
+                raise
+        self._settle()
+        return self._logged_in_here()
 
     def login(self, timeout_s: int = 300):
         if self.is_logged_in():
             self.log("ok", "الجلسة قائمة، لا حاجة لتسجيل الدخول")
             return
-        self.page.goto(f"{self.site}/auth/saml2/login.php", wait_until="domcontentloaded")
+        try:
+            self.page.goto(f"{self.site}/auth/saml2/login.php", wait_until="domcontentloaded")
+        except Exception as e:
+            if "interrupted by another navigation" not in str(e):
+                raise
         self.page.bring_to_front()
         self.log("wait", "سجّل الدخول بنفسك في نافذة المتصفح التي فُتحت (البريد ثم كلمة المرور ثم الرمز)")
-        try:
-            self.page.wait_for_url(re.compile(re.escape(self.site) + r"/(my|course|\?|$)"), timeout=timeout_s * 1000)
-        except PWTimeout:
-            raise PlatformError("لم يكتمل تسجيل الدخول خلال المهلة. اضغط «اتصال» للمحاولة مرة أخرى.")
-        self.log("ok", "تم تسجيل الدخول")
+        deadline = time.time() + timeout_s
+        while time.time() < deadline:
+            time.sleep(1.5)
+            try:
+                if self.page.url.startswith(self.site) and "/auth/saml2/" not in self.page.url:
+                    self._settle(8000)
+                    if self._logged_in_here():
+                        self.log("ok", "تم تسجيل الدخول")
+                        return
+            except Exception:
+                pass
+        raise PlatformError("لم يكتمل تسجيل الدخول خلال المهلة. اضغط «اتصال بالمنصة» للمحاولة مرة أخرى.")
 
     def mobile_token(self, api: MobileAPI) -> bool:
         """يحصل على رمز خدمة الجوال من الجلسة الحالية. يعيد True عند النجاح."""
@@ -139,7 +184,7 @@ class TaqniBrowser:
             if loc and loc.startswith("http"):
                 url = loc
                 continue
-            self.log("info", f"رد خدمة الجوال: الحالة {resp.status}، التوجيه إلى «{loc.split('://')[0] if loc else 'لا شيء'}»")
+            self.log("info", f"القراءة السريعة: ردّت المنصة بالحالة {resp.status}")
             break
         return False
 
@@ -156,6 +201,8 @@ class TaqniBrowser:
             if (j[0].error) throw new Error(j[0].exception.message);
             return j[0].data.courses.map(c => ({id: c.id, fullname: c.fullname, shortname: c.shortname, category: c.coursecategory}));
         }""")
+        if not res:
+            raise PlatformError("لم تُرجع المنصة أي مقرر. تأكد أن نافذة المتصفح على صفحة «My courses» وأنك مسجّل الدخول، ثم اضغط «تحديث المقررات».")
         return res
 
     def sections(self, courseid: int) -> list[dict]:

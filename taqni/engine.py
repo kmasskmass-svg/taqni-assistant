@@ -64,6 +64,9 @@ class Engine:
             except Exception as e:  # يُعرض للمستخدم بلغة واضحة
                 job["status"] = "error"
                 job["error"] = str(e)
+                if "جلسة الدخول" in str(e):
+                    self.state["session"] = False
+                    self.state["token"] = False
                 self.log("error", str(e), jid)
                 traceback.print_exc()
             finally:
@@ -87,16 +90,16 @@ class Engine:
         self._l("step", "التحقق من جلسة الدخول")
         b.login(timeout_s=int(self.cfg.get("login_timeout_s", 300)))
         self.state["session"] = True
-        self._l("step", "الحصول على رمز القراءة من خدمة تطبيق الجوال")
+        self._l("step", "تفعيل القراءة السريعة للدرجات (واجهة داخلية في المنصة، لا علاقة لها بجوالك)")
         try:
             if b.mobile_token(self.api):
                 self.state["token"] = True
                 self.state["user"] = self.api.fullname
-                self._l("ok", f"تم الربط بخدمة الجوال باسم: {self.api.fullname}")
+                self._l("ok", f"القراءة السريعة مفعّلة باسم: {self.api.fullname}")
             else:
-                self._l("warn", "لم تُعطِ المنصة رمز خدمة الجوال؛ ستُقرأ البيانات من المتصفح مباشرة")
+                self._l("info", "القراءة السريعة غير متاحة الآن؛ ستُقرأ الدرجات من صفحة التقديرات، والنتيجة نفسها")
         except Exception as e:
-            self._l("warn", f"تعذّر الربط بخدمة الجوال ({e})؛ ستُقرأ البيانات من المتصفح مباشرة")
+            self._l("info", f"القراءة السريعة غير متاحة ({e})؛ ستُقرأ الدرجات من صفحة التقديرات")
         return self.job_courses()
 
     def job_courses(self):
@@ -206,7 +209,7 @@ class Engine:
                             if not r["idnumber"] and r["userid"] in people:
                                 r["idnumber"] = people[r["userid"]]["idnumber"]
                 except MobileAPIError as e:
-                    self._l("warn", f"خدمة الجوال لم تُجب ({e})؛ أقرأ من صفحة التقديرات")
+                    self._l("info", f"القراءة السريعة لم تُجب ({e})؛ أقرأ من صفحة التقديرات")
             if data is None:
                 data = self._browser().grades_from_page(cid)
             self._l("ok", f"{len(data['rows'])} متدربًا" + ("" if names_only else f"، {len(data['items'])} نشاطًا مقيّمًا"))
@@ -250,7 +253,7 @@ class DemoEngine(Engine):
         self.state["browser"] = True
         self.state["session"] = True
         self._l("ok", "تم تسجيل الدخول (وضع العرض)")
-        self._l("step", "الحصول على رمز القراءة من خدمة تطبيق الجوال")
+        self._l("step", "تفعيل القراءة السريعة للدرجات (واجهة داخلية في المنصة، لا علاقة لها بجوالك)")
         self._sleep()
         self.state["token"] = True
         self.state["user"] = "مدرب تجريبي"
