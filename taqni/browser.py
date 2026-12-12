@@ -209,7 +209,9 @@ class TaqniBrowser:
         self.goto(f"course/view.php?id={courseid}")
         return self.js("""() => [...document.querySelectorAll('li.section[id^="section-"], li[data-for="section"][id^="section-"]')]
             .map(s => ({num: Number(s.dataset.number ?? s.id.replace('section-', '')),
-                        name: (s.querySelector('.sectionname, h3') || {}).textContent?.trim() || ('القسم ' + s.id.replace('section-',''))}))
+                        name: (s.querySelector('.sectionname, h3') || {}).textContent?.trim() || ('القسم ' + s.id.replace('section-','')),
+                        mods: [...s.querySelectorAll('li.activity')].map(li => (li.className.match(/modtype_(\\w+)/) || [])[1]).filter(Boolean),
+                        items: [...s.querySelectorAll('li.activity')].map(li => { const e = (li.querySelector('.instancename') || li.querySelector('.activityname'))?.cloneNode(true); if (!e) return ''; e.querySelectorAll('.accesshide').forEach(x => x.remove()); return e.textContent.trim(); }).filter(Boolean).slice(0, 6)}))
             .filter((v, i, a) => a.findIndex(x => x.num === v.num) === i)""")
 
     # ================================================================ quiz
@@ -230,7 +232,7 @@ class TaqniBrowser:
           const add = (x) => { if (x) miss.push(...[].concat(x)); };
           add(set('name', o.name));
           if (o.intro) { const ta = f.elements['introeditor[text]']; if (ta) { ta.value = '<p dir="rtl">' + o.intro + '</p>';
-              if (window.tinymce && tinymce.get(ta.id)) tinymce.get(ta.id).setContent(ta.value); } }
+              if (window.tinymce && tinymce.get(ta.id)) tinymce.get(ta.id).setContent(ta.value); const ed = document.getElementById(ta.id + 'editable'); if (ed) ed.innerHTML = ta.value; } }
           add(set('timeopen[enabled]', true)); add(dt('timeopen', o.open));
           add(set('timeclose[enabled]', true)); add(dt('timeclose', o.close));
           if (o.minutes) { add(set('timelimit[enabled]', true)); add(set('timelimit[number]', o.minutes)); add(set('timelimit[timeunit]', 60)); }
@@ -343,11 +345,25 @@ class TaqniBrowser:
         return self._slots(cmid)
 
     def set_max_grade(self, cmid: int, value: float):
+        """يضبط «The total score of the quiz»: بطلب مباشر كالذي يرسله زر Save، ثم بالكتابة في الحقل احتياطًا."""
         p = self.page
         self.goto(f"mod/quiz/edit.php?cmid={cmid}")
+        self.js("""async ({cmid, v}) => {
+          const fd = new URLSearchParams({sesskey: M.cfg.sesskey, cmid, maxgrade: v, savechanges: 'Save'});
+          await fetch(M.cfg.wwwroot + '/mod/quiz/edit.php', {method: 'POST', body: fd});
+        }""", {"cmid": cmid, "v": f"{value:g}"})
+        self.goto(f"mod/quiz/edit.php?cmid={cmid}")
+        try:
+            now = float(p.locator("#inputmaxgrade").input_value())
+        except Exception:
+            now = None
+        if now is not None and abs(now - value) < 1e-6:
+            return
+        self.log("info", "أعيد ضبط الدرجة النهائية بالكتابة في الحقل")
         box = p.locator("#inputmaxgrade")
         box.click(click_count=3)
-        box.fill(f"{value:g}")
+        box.press("Control+A")
+        box.press_sequentially(f"{value:g}", delay=60)
         p.locator("form.quizsavegradesform [name=savechanges]").click()
         p.wait_for_load_state("domcontentloaded")
 
@@ -423,7 +439,7 @@ class TaqniBrowser:
             if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v);
             e.dispatchEvent(new Event('change', {bubbles: true})); };
           const editor = (n, html) => { const ta = pickEl(f.elements[n]); if (!ta) { miss.push(n); return; }
-            ta.value = html; if (window.tinymce && tinymce.get(ta.id)) tinymce.get(ta.id).setContent(html); };
+            ta.value = html; if (window.tinymce && tinymce.get(ta.id)) tinymce.get(ta.id).setContent(html); const ed = document.getElementById(ta.id + 'editable'); if (ed) ed.innerHTML = html; };
           const dt = (p, d) => { set(p + '[enabled]', !!d); if (d) ['day','month','year','hour','minute'].forEach((k, i) => set(`${p}[${k}]`, d[i])); };
           set('name', o.name);
           editor('introeditor[text]', '<p dir="rtl">' + (o.intro || '') + '</p>');
@@ -460,6 +476,101 @@ class TaqniBrowser:
                   file: v('assignsubmission_file_enabled'), text: v('assignsubmission_onlinetext_enabled'),
                   visible: v('visible'), url: M.cfg.wwwroot + '/mod/assign/view.php?id=' + cmid};
         }""", cmid)
+
+    # ================================================================ ملف (resource)
+    def _upload_draft(self, field: str, name: str, data: bytes) -> str:
+        res = self.js("""async ({field, name, b64}) => {
+          const f = document.querySelector('form.mform');
+          const html = document.documentElement.innerHTML;
+          const repo = (html.match(/"id":"?(\\d+)"?,"name":"[^"]*","type":"upload"/) || [])[1];
+          let el = f.elements[field]; if (el && !el.tagName) el = [...el][0];
+          const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+          const fd = new FormData();
+          fd.append('repo_upload_file', new Blob([bin]), name);
+          fd.append('sesskey', M.cfg.sesskey); fd.append('repo_id', repo); fd.append('itemid', el.value);
+          fd.append('savepath', '/'); fd.append('title', name); fd.append('author', '');
+          const r = await fetch(M.cfg.wwwroot + '/repository/repository_ajax.php?action=upload', {method: 'POST', body: fd});
+          return await r.json();
+        }""", {"field": field, "name": name, "b64": __import__("base64").b64encode(data).decode()})
+        if res.get("error"):
+            raise PlatformError(f"فشل رفع الملف {name}: {res['error']}")
+        return res.get("file", name)
+
+    def _fill(self, values: dict) -> list:
+        return self.js("""(o) => {
+          const f = document.querySelector('form.mform'); const miss = [];
+          for (const [n, v] of Object.entries(o)) {
+            let e = f.elements[n]; if (!e) { miss.push(n); continue; }
+            if (!e.tagName) e = [...e].find(x => x.type === 'checkbox') || [...e].find(x => x.type !== 'hidden') || [...e].at(-1);
+            if (n.endsWith('[text]')) { e.value = v; if (window.tinymce && tinymce.get(e.id)) tinymce.get(e.id).setContent(v); const ed = document.getElementById(e.id + 'editable'); if (ed) ed.innerHTML = v; continue; }
+            if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v);
+            e.dispatchEvent(new Event('change', {bubbles: true}));
+          }
+          return miss;
+        }""", values)
+
+    def _save_form(self, what: str) -> int:
+        self.page.click("#id_submitbutton2")
+        self.page.wait_for_load_state("domcontentloaded")
+        if "modedit.php" in self.page.url:
+            err = self.js("() => [...document.querySelectorAll('.invalid-feedback, .error')].map(e=>e.textContent.trim()).filter(Boolean).join(' | ')")
+            raise PlatformError(f"لم يُحفظ {what}. {err}")
+        return 0
+
+    def _new_cmid(self, courseid: int, modname: str, name: str) -> int | None:
+        return self.js("""async ({courseid, modname, name}) => {
+          const d = new DOMParser().parseFromString(await (await fetch(M.cfg.wwwroot + '/course/view.php?id=' + courseid)).text(), 'text/html');
+          const hits = [...d.querySelectorAll('li.activity.modtype_' + modname)].filter(li => (li.querySelector('.instancename, .activityname') || {}).textContent?.includes(name));
+          const ids = hits.map(li => Number((li.id.match(/module-(\\d+)/) || [])[1])).filter(Boolean);
+          return ids.length ? Math.max(...ids) : null;
+        }""", {"courseid": courseid, "modname": modname, "name": name})
+
+    def create_resource(self, courseid: int, section: int, name: str, intro: str, fname: str, data: bytes, visible: bool) -> dict:
+        self.goto(f"course/modedit.php?add=resource&course={courseid}&section={section}&return=0")
+        self._upload_draft("files", fname, data)
+        miss = self._fill({"name": name, "introeditor[text]": f'<p dir="rtl">{intro}</p>' if intro else "",
+                           "visible": 1 if visible else 0})
+        if miss:
+            self.log("warn", "حقول لم تُوجد في نموذج الملف: " + "، ".join(miss))
+        self._save_form("الملف")
+        cmid = self._new_cmid(courseid, "resource", name)
+        return {"cmid": cmid, "name": name, "file": fname, "visible": visible,
+                "url": f"{self.site}/mod/resource/view.php?id={cmid}" if cmid else f"{self.site}/course/view.php?id={courseid}"}
+
+    # ================================================================ فصل افتراضي (Teams)
+    def create_teams(self, courseid: int, section: int, name: str, intro: str, url: str | None, visible: bool,
+                     wait_s: int = 600) -> dict:
+        self.goto(f"course/modedit.php?add=msteams&course={courseid}&section={section}&return=0")
+        miss = self._fill({"name": name, "introeditor[text]": f'<p dir="rtl">{intro}</p>' if intro else "",
+                           "visible": 1 if visible else 0, **({"externalurl": url} if url else {})})
+        if miss:
+            self.log("warn", "حقول لم تُوجد في نموذج Teams: " + "، ".join(miss))
+        if not url:
+            # إنشاء الاجتماع يتم في أداة Teams المضمّنة أعلى النموذج، بحساب المدرب نفسه
+            self.page.bring_to_front()
+            self.js("() => { const f = document.getElementById('meetingapp'); if (f) { f.classList.remove('hidden'); f.scrollIntoView({block: 'center'}); } }")
+            self.log("wait", "في نافذة المتصفح: أنشئ الاجتماع من أداة Teams أعلى النموذج (العنوان والتاريخ والوقت). الأداة تنتظر حتى يظهر رابط الاجتماع ثم تحفظ")
+            deadline = time.time() + wait_s
+            while time.time() < deadline:
+                v = self.js("() => (document.querySelector('[name=externalurl]') || {}).value || ''")
+                if v.startswith("http"):
+                    url = v
+                    break
+                time.sleep(2)
+            if not url:
+                raise PlatformError("لم يُنشأ رابط الاجتماع خلال المهلة. أعد المحاولة، أو الصق رابط اجتماع جاهزًا.")
+            self.log("ok", "ظهر رابط الاجتماع")
+        self._save_form("الفصل الافتراضي")
+        cmid = self._new_cmid(courseid, "msteams", name)
+        link = url
+        if cmid:
+            got = self.js("""async (cmid) => {
+              const d = new DOMParser().parseFromString(await (await fetch(M.cfg.wwwroot + '/mod/msteams/view.php?id=' + cmid)).text(), 'text/html');
+              return (d.querySelector('.urlworkaround a, a[href*="teams.microsoft.com"]') || {}).href || null;
+            }""", cmid)
+            link = got or url
+        return {"cmid": cmid, "name": name, "link": link, "visible": visible,
+                "url": f"{self.site}/mod/msteams/view.php?id={cmid}" if cmid else f"{self.site}/course/view.php?id={courseid}"}
 
     # ================================================================ grades fallback (قراءة جدول التقديرات)
     def grades_from_page(self, courseid: int) -> dict:

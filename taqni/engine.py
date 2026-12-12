@@ -185,6 +185,29 @@ class Engine:
         v["cmid"] = cmid
         return v
 
+    # ------------------------------------------------------------ job: files
+    def job_resource(self, courseid: int, section: int, settings: dict, files: list[tuple[str, bytes]]):
+        b = self._browser()
+        out = []
+        single = len(files) == 1
+        for fname, data in files:
+            stem = fname.rsplit(".", 1)[0]
+            name = (settings.get("name") or stem) if single else stem
+            self._l("step", f"رفع الملف «{fname}» باسم «{name}»" + ("" if settings.get("visible") else " (مخفي)"))
+            r = b.create_resource(courseid, section, name, settings.get("intro", ""), fname, data, bool(settings.get("visible")))
+            self._l("ok", f"رُفع «{name}»")
+            out.append(r)
+        return {"items": out}
+
+    # ------------------------------------------------------------ job: teams
+    def job_teams(self, courseid: int, section: int, settings: dict):
+        b = self._browser()
+        self._l("step", f"إنشاء فصل افتراضي «{settings['name']}» في Teams")
+        r = b.create_teams(courseid, section, settings["name"], settings.get("intro", ""),
+                           (settings.get("url") or "").strip() or None, bool(settings.get("visible")))
+        self._l("ok", "أُنشئ الفصل الافتراضي، ورابطه جاهز للنسخ")
+        return r
+
     # ------------------------------------------------------------ job: grades
     def job_grades(self, courseids: list[int], names_only: bool = False):
         out_dir = Path(self.cfg.get("output_dir") or (Path.home() / "Documents" / "مساعد تقني"))
@@ -268,12 +291,6 @@ class DemoEngine(Engine):
         self._l("ok", f"عدد الشعب: {len(self.courses)}")
         return self.courses
 
-    def job_sections(self, courseid: int):
-        self._sleep(0.2, 0.4)
-        return [{"num": i, "name": n} for i, n in enumerate(
-            ["الصفحة الرئيسية", "توصيف المقرر", "ملف المقرر", "الحقيبة التدريبية", "حلقات النقاش", "المجموعات",
-             "الفصول الافتراضية", "الواجبات", "الاختبارات", "أسئلة مراجعة", "المصادر الإثرائية"])]
-
     def job_quiz(self, courseid, section, settings, questions):
         build_xml(questions, default_mark=float(settings.get("mark", 1)))
         steps = [f"١ من ٦ — إنشاء سجل الاختبار «{settings['name']}» (مخفي)", f"٢ من ٦ — استيراد {len(questions)} سؤالًا إلى بنك الأسئلة",
@@ -306,6 +323,31 @@ class DemoEngine(Engine):
         return {"cmid": 998, "name": settings["name"], "open": settings.get("open"), "due": settings.get("due"),
                 "cutoff": settings.get("cutoff"), "max_grade": settings.get("max_grade"), "gradepass": settings.get("gradepass"),
                 "file": settings.get("allow_file"), "text": settings.get("allow_text"), "visible": "1" if settings.get("visible") else "0", "url": "#"}
+
+    def job_resource(self, courseid, section, settings, files):
+        out = []
+        for fname, _ in files:
+            self._l("step", f"رفع الملف «{fname}»")
+            self._sleep()
+            out.append({"cmid": 997, "name": settings.get("name") if len(files) == 1 and settings.get("name") else fname.rsplit(".", 1)[0],
+                        "file": fname, "visible": bool(settings.get("visible")), "url": "#"})
+            self._l("ok", "رُفع الملف")
+        return {"items": out}
+
+    def job_teams(self, courseid, section, settings):
+        self._l("step", f"إنشاء فصل افتراضي «{settings['name']}» في Teams")
+        self._sleep(1, 1.5)
+        return {"cmid": 996, "name": settings["name"], "visible": bool(settings.get("visible")), "url": "#",
+                "link": settings.get("url") or "https://teams.microsoft.com/l/meetup-join/19%3ameeting_DEMO%40thread.v2/0"}
+
+    def job_sections(self, courseid: int):
+        self._sleep(0.2, 0.4)
+        data = [("الصفحة الرئيسية", ["forum", "msteams"], ["الإعلانات"]), ("للتواصل", ["forum"], ["حلقة نقاش"]),
+                ("الفصول الافتراضية", ["msteams"], ["محاضرة التكاليف الساعة 10:30"]), ("توصيف المقرر", ["resource"], ["توصيف المقرر"]),
+                ("ملف المقرر", ["resource"], ["ملف المقرر"]), ("الحقيبة التدريبية", ["resource"], ["الحقيبة التدريبية"]),
+                ("الواجبات", ["quiz", "quiz"], ["الواجب الأول", "الواجب الثاني"]), ("الاختبارات", ["quiz"], ["الاختبار النهائي"]),
+                ("أسئلة مراجعة للاختبار الأول", ["quiz"], ["مراجعة عامة"]), ("المصادر الإثرائية", [], [])]
+        return [{"num": i, "name": n, "mods": m, "items": it} for i, (n, m, it) in enumerate(data)]
 
     def job_grades(self, courseids, names_only=False):
         first = ["عبدالله", "محمد", "فيصل", "سعود", "تركي", "خالد", "نايف", "ماجد", "بندر", "سلطان", "راشد", "يزيد"]
