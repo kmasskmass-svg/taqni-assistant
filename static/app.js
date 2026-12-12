@@ -322,7 +322,7 @@ function init() {
     $$(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + t.dataset.tab));
   });
   $("#btnConnect").onclick = async () => {
-    try { await runJob(S.state.session ? "/api/courses" : "/api/connect", {}); await refreshState(); }
+    try { await runJob("/api/connect", {}); await refreshState(); }
     catch (e) { toast(e.message, true); }
   };
   $$(".source-switch .chip").forEach(c => c.onclick = () => {
