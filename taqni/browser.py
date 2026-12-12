@@ -111,14 +111,20 @@ class TaqniBrowser:
         except Exception:
             return False
 
-    def goto(self, path: str):
-        self._ensure_page()
-        url = path if path.startswith("http") else f"{self.site}/{path.lstrip('/')}"
+    def _nav(self, url: str):
+        """فتح صفحة مع تجاهل الانقطاع الطبيعي الذي يحدث حين يحوّل الدخول الموحد الصفحة تلقائيًّا
+        (net::ERR_ABORTED أو «interrupted by another navigation»)؛ ما بعده يتحقق من النتيجة."""
         try:
             self.page.goto(url, wait_until="domcontentloaded")
         except Exception as e:
-            if "interrupted by another navigation" not in str(e):
+            msg = str(e)
+            if not any(k in msg for k in ("ERR_ABORTED", "interrupted by another navigation", "frame was detached")):
                 raise
+
+    def goto(self, path: str):
+        self._ensure_page()
+        url = path if path.startswith("http") else f"{self.site}/{path.lstrip('/')}"
+        self._nav(url)
         self._settle()
         self._check_session()
 
@@ -134,11 +140,7 @@ class TaqniBrowser:
     # ================================================================ login
     def is_logged_in(self) -> bool:
         self._ensure_page()
-        try:
-            self.page.goto(f"{self.site}/my/courses.php", wait_until="domcontentloaded")
-        except Exception as e:
-            if "interrupted by another navigation" not in str(e):
-                raise
+        self._nav(f"{self.site}/my/courses.php")
         self._settle()
         return self._logged_in_here()
 
@@ -146,11 +148,7 @@ class TaqniBrowser:
         if self.is_logged_in():
             self.log("ok", "الجلسة قائمة، لا حاجة لتسجيل الدخول")
             return
-        try:
-            self.page.goto(f"{self.site}/auth/saml2/login.php", wait_until="domcontentloaded")
-        except Exception as e:
-            if "interrupted by another navigation" not in str(e):
-                raise
+        self._nav(f"{self.site}/auth/saml2/login.php")
         self.page.bring_to_front()
         self.log("wait", "سجّل الدخول بنفسك في نافذة المتصفح التي فُتحت (البريد ثم كلمة المرور ثم الرمز)")
         deadline = time.time() + timeout_s
