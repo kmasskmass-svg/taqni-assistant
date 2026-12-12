@@ -218,7 +218,11 @@ class TaqniBrowser:
         o2 = dict(o)
         problems = self.js("""(o) => {
           const f = document.querySelector('form.mform');
-          const set = (n, v) => { const e = f.elements[n]; if (!e) return n;
+          const pickEl = (e) => { if (!e || e.tagName) return e;  /* RadioNodeList: حقل مخفي + خانة اختيار بالاسم نفسه */
+            const list = [...e]; return list.find(x => x.type === 'checkbox') || list.find(x => x.type !== 'hidden') || list.at(-1); };
+          const set = (n, v) => { const raw = f.elements[n]; if (!raw) return n;
+            if (!raw.tagName && [...raw].some(x => x.type === 'radio')) { [...raw].forEach(x => { if (x.value === String(v)) { x.checked = true; x.dispatchEvent(new Event('change', {bubbles: true})); } }); return null; }
+            const e = pickEl(raw);
             if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v);
             e.dispatchEvent(new Event('change', {bubbles: true})); return null; };
           const dt = (p, d) => ['day','month','year','hour','minute'].map((k, i) => set(`${p}[${k}]`, d[i])).filter(Boolean);
@@ -364,7 +368,7 @@ class TaqniBrowser:
           const e = document;
           const s = await g('/course/modedit.php?update=' + cmid);
           const f = s.querySelector('form.mform');
-          const v = n => { const x = f.elements[n]; return x ? (x.type === 'checkbox' ? x.checked : x.value) : null; };
+          const v = n => { let x = f.elements[n]; if (x && !x.tagName) x = [...x].find(y => y.type === 'checkbox') || [...x].find(y => y.type !== 'hidden') || [...x].at(-1); return x ? (x.type === 'checkbox' ? x.checked : x.value) : null; };
           const dt = p => `${v(p+'[year]')}-${String(v(p+'[month]')).padStart(2,'0')}-${String(v(p+'[day]')).padStart(2,'0')} ${String(v(p+'[hour]')).padStart(2,'0')}:${String(v(p+'[minute]')).padStart(2,'0')}`;
           return {
             questions: e.querySelectorAll('li.slot').length,
@@ -411,10 +415,14 @@ class TaqniBrowser:
         problems = self.js("""(o) => {
           const f = document.querySelector('form.mform');
           const miss = [];
-          const set = (n, v) => { const e = f.elements[n]; if (!e) { miss.push(n); return; }
+          const pickEl = (e) => { if (!e || e.tagName) return e;  /* RadioNodeList: حقل مخفي + خانة اختيار بالاسم نفسه */
+            const list = [...e]; return list.find(x => x.type === 'checkbox') || list.find(x => x.type !== 'hidden') || list.at(-1); };
+          const set = (n, v) => { const raw = f.elements[n]; if (!raw) { miss.push(n); return; }
+            if (!raw.tagName && [...raw].some(x => x.type === 'radio')) { [...raw].forEach(x => { if (x.value === String(v)) { x.checked = true; x.dispatchEvent(new Event('change', {bubbles: true})); } }); return; }
+            const e = pickEl(raw);
             if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v);
             e.dispatchEvent(new Event('change', {bubbles: true})); };
-          const editor = (n, html) => { const ta = f.elements[n]; if (!ta) { miss.push(n); return; }
+          const editor = (n, html) => { const ta = pickEl(f.elements[n]); if (!ta) { miss.push(n); return; }
             ta.value = html; if (window.tinymce && tinymce.get(ta.id)) tinymce.get(ta.id).setContent(html); };
           const dt = (p, d) => { set(p + '[enabled]', !!d); if (d) ['day','month','year','hour','minute'].forEach((k, i) => set(`${p}[${k}]`, d[i])); };
           set('name', o.name);
@@ -445,7 +453,7 @@ class TaqniBrowser:
         self.goto(f"course/modedit.php?update={cmid}")
         return self.js("""(cmid) => {
           const f = document.querySelector('form.mform');
-          const v = n => { const x = f.elements[n]; return x ? (x.type === 'checkbox' ? x.checked : x.value) : null; };
+          const v = n => { let x = f.elements[n]; if (x && !x.tagName) x = [...x].find(y => y.type === 'checkbox') || [...x].find(y => y.type !== 'hidden') || [...x].at(-1); return x ? (x.type === 'checkbox' ? x.checked : x.value) : null; };
           const dt = p => v(p+'[enabled]') ? `${v(p+'[year]')}-${String(v(p+'[month]')).padStart(2,'0')}-${String(v(p+'[day]')).padStart(2,'0')} ${String(v(p+'[hour]')).padStart(2,'0')}:${String(v(p+'[minute]')).padStart(2,'0')}` : null;
           return {name: v('name'), open: dt('allowsubmissionsfromdate'), due: dt('duedate'), cutoff: dt('cutoffdate'),
                   max_grade: v('grade[modgrade_point]'), gradepass: v('gradepass'),
