@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساعد تقني — تطبيق ومهارة للمدرب على منصة تقني</title>
+<meta name="description" content="أنشئ اختباراتك وواجباتك، وارفع ملفاتك وفصولك الافتراضية، ونزّل درجات متدربيك في Excel على منصة تقني، في دقائق. تطبيق Windows مجاني ومهارة لـ Claude.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="مساعد تقني — للمدرب على منصة تقني">
+<meta property="og:description" content="اختبار من ملف Word في دقائق، رفع ملفات وفصول Teams، ودرجات المتدربين في Excel. تطبيق Windows مجاني ومهارة لـ Claude.">
+<meta property="og:image" content="https://kmasskmass-svg.github.io/taqni-assistant/img/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%230F4D47'/%3E%3Crect x='11' y='8' width='22' height='30' rx='3' fill='white'/%3E%3Cpath d='M16 18h12M16 24h8M16 30h10' stroke='%230F4D47' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='34' cy='34' r='8' fill='%23E3A52B'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--board:#0F4D47;--board2:#0B3D38;--paper:#F3F6F4;--sheet:#fff;--ink:#142B28;--ink2:#4A615C;--rule:#D3DDD8;--amber:#E3A52B;--amber-soft:#FBF0D6;--green:#2F8F5B;--green-soft:#DDF0E4;
+  --ui:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;--disp:"Reem Kufi","IBM Plex Sans Arabic",Tahoma,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;font:17px/1.75 var(--ui);color:var(--ink);background:var(--paper);overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);line-height:1.15;margin:0;text-wrap:balance}
+a{color:var(--board)}
+img{max-width:100%;height:auto;display:block}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.wrap{max-width:1160px;margin-inline:auto;padding-inline:max(4vw,18px)}
+.btn{display:inline-flex;align-items:center;gap:10px;border-radius:10px;padding:13px 22px;font-weight:700;text-decoration:none;min-height:50px;font-size:17px;transition:transform .08s,filter .15s}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:22px;height:22px;flex:none}
+.btn-amber{background:var(--amber);color:#1E1A0E}.btn-amber:hover{filter:brightness(1.06)}
+.btn-line{border:2px solid #6E9C95;color:#fff}.btn-line:hover{border-color:#fff}
+.btn-dark{background:var(--board);color:#fff}.btn-dark:hover{filter:brightness(1.15)}
+.btn-ghost{border:2px solid var(--rule);color:var(--ink);background:#fff}.btn-ghost:hover{border-color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* شريط علوي */
+.nav{position:sticky;top:0;z-index:20;background:rgba(11,61,56,.96);backdrop-filter:blur(6px);color:#EAF2EF}
+.nav .wrap{display:flex;align-items:center;gap:18px;height:62px}
+.nav b{font-family:var(--disp);font-size:21px;color:#fff;display:flex;align-items:center;gap:10px}
+.nav b svg{width:30px;height:30px}
+.nav nav{display:flex;gap:4px;margin-inline-start:auto;overflow-x:auto}
+.nav nav a{color:#C6DAD5;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:15px;white-space:nowrap}
+.nav nav a:hover{color:#fff;background:rgba(255,255,255,.07)}
+@media(max-width:820px){.nav nav{display:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <b><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="6" width="24" height="32" rx="3" fill="#fff"/><rect x="15" y="3" width="12" height="6" rx="2" fill="#E3A52B"/><path d="M14 16h14M14 22h9M14 28h11" stroke="#0F4D47" stroke-width="2.4" stroke-linecap="round"/><circle cx="35" cy="35" r="9" fill="#E3A52B"/><path d="M31 35l3 3 5-6" fill="none" stroke="#1E1A0E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>مساعد تقني</b>
+    <nav aria-label="أقسام الصفحة">
+      <a href="#features">ماذا يفعل</a><a href="#which">التطبيق أم المهارة</a><a href="#app">طريقة استخدام التطبيق</a><a href="#format">صيغة الأسئلة</a><a href="#skill">طريقة استخدام المهارة</a><a href="#faq">أسئلة شائعة</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+.hero{background:var(--board);color:#EAF2EF;padding:clamp(40px,6vw,80px) 0 0;position:relative}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:120px;background:var(--paper)}
+.hero .wrap{position:relative;z-index:1;text-align:center}
+.hero h1{font-size:clamp(40px,6.4vw,76px);color:#fff}
+.hero .sub{font-size:clamp(18px,2.2vw,23px);color:#CFE1DC;max-width:760px;margin:16px auto 0}
+.hero .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.hero .note{font-size:14px;color:#9DBBB4;margin-top:12px}
+.frame{margin:44px auto 0;max-width:1080px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 30px 60px -20px rgba(5,30,27,.55),0 0 0 1px rgba(0,0,0,.06)}
+.frame .bar{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;background:#EEF2F0;border-bottom:1px solid var(--rule);font-size:13px;color:var(--ink2)}
+.frame .bar i{width:11px;height:11px;border-radius:50%;background:#D3DDD8}
+.frame .bar span{margin-inline-start:auto}
+</style>
+<section class="hero">
+  <div class="wrap">
+    <h1>مساعد تقني</h1>
+    <p class="sub">اختبارك من ملف Word، وملفاتك وفصولك الافتراضية، ودرجات متدربيك في Excel، كلها على منصة تقني في دقائق بدل ساعات.</p>
+    <div class="ctas">
+      <a class="btn btn-amber" href="https://github.com/kmasskmass-svg/taqni-assistant/releases/latest/download/TaqniAssistant.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>تنزيل التطبيق لـ Windows</a>
+      <a class="btn btn-line" href="downloads/tvtc-taqni-platform.skill" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>تنزيل مهارة Claude</a>
+    </div>
+    <p class="note">مجاني. أداة مستقلة أعدّها مدرب لزملائه، وليست تابعة رسميًّا للمؤسسة العامة للتدريب التقني والمهني.</p>
+    <figure class="frame" style="margin-bottom:0">
+      <div class="bar"><i></i><i></i><i></i><span>مساعد تقني — أقسام الشعبة</span></div>
+      <img src="img/02-sections.webp" width="1440" height="900" alt="واجهة تطبيق مساعد تقني: الشعب في الشريط الجانبي، وأقسام الشعبة المختارة بطاقاتٍ، وسجل العمل على اليسار">
+    </figure>
+  </div>
+</section>
+
+<style>
+.band{padding:clamp(48px,6vw,88px) 0}
+.kicker{color:var(--green);font-weight:700;font-size:15px;margin:0 0 6px}
+.band h2{font-size:clamp(30px,3.8vw,46px)}
+.band .lead{font-size:19px;color:var(--ink2);max-width:760px;margin:12px 0 0}
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:34px}
+.feat{display:grid;grid-template-columns:56px 1fr;gap:16px;align-items:start;background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:22px}
+.feat .ic{width:56px;height:56px;border-radius:14px;background:var(--green-soft);display:grid;place-items:center}
+.feat .ic svg{width:30px;height:30px;stroke:var(--board)}
+.feat h3{font-size:22px;margin-bottom:4px}
+.feat p{margin:0;color:var(--ink2);font-size:16px}
+@media(max-width:760px){.feats{grid-template-columns:1fr}}
+</style>
+<section class="band" id="features">
+  <div class="wrap">
+    <p class="kicker">ماذا يفعل</p>
+    <h2>أربعة أعمال متكررة، صارت ضغطة زر</h2>
+    <div class="feats">
+      <article class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
+        <div><h3>اختبار أو واجب من ملف Word</h3><p>اسحب ملف الأسئلة أو الصقها نصًّا، فيُنشأ الاختبار بالمواعيد والمدة والدرجة والخلط والمتصفح الآمن، ثم يعرض لك ما حفظته المنصة لتتأكد.</p></div></article>
+      <article class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></div>
+        <div><h3>الرفع إلى أي قسم في الشعبة</h3><p>تظهر أقسام الشعبة بطاقاتٍ، وتختار القسم فيُرفع ما يناسبه: اختبار، أو واجب، أو فصل افتراضي في Teams برابطه، أو ملفات.</p></div></article>
+      <article class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></div>
+        <div><h3>الأسماء والدرجات في Excel</h3><p>حدّد شعبة أو أكثر، فيصلك ملف واحد فيه ورقة لكل شعبة، بالرقم التدريبي ودرجة كل نشاط وإجمالي المقرر والمتوسطات.</p></div></article>
+      <article class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/><path d="M15 15l2 2 3-4"/></svg></div>
+        <div><h3>أسئلة من الحقيبة التدريبية</h3><p>ارفع الحقيبة (PDF أو Word أو PowerPoint)، فيكتب Claude منها أسئلة محددة الإجابة مع رقم الصفحة، تراجعها ثم ترفعها.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<style>
+.which{background:var(--sheet);border-block:1px solid var(--rule)}
+.cmp{width:100%;border-collapse:collapse;margin-top:28px;font-size:16px}
+.cmp th,.cmp td{padding:14px 16px;text-align:start;border-bottom:1px solid var(--rule);vertical-align:top}
+.cmp thead th{font-family:var(--disp);font-size:21px;border-bottom:3px solid var(--ink)}
+.cmp thead th:nth-child(2){color:var(--board)}
+.cmp tbody th{color:var(--ink2);font-weight:600;width:24%}
+.cmp .dl{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+@media(max-width:700px){.cmp thead{display:none}.cmp tr{display:grid;padding:10px 0;border-bottom:1px solid var(--rule)}.cmp td,.cmp th{border:0;padding:3px 0}.cmp td::before{content:attr(data-l) ": ";font-weight:600;color:var(--ink2)}.cmp tbody th{width:auto;color:var(--ink);font-size:18px}}
+</style>
+<section class="band which" id="which">
+  <div class="wrap">
+    <p class="kicker">التطبيق أم المهارة؟</p>
+    <h2>نسختان للعمل نفسه، اختر ما يناسبك</h2>
+    <p class="lead">التطبيق يعمل وحده على جهازك. والمهارة تعمل من داخل محادثة Claude وتفهم طلبك بكلامك العادي. يمكنك استعمال الاثنين معًا.</p>
+    <table class="cmp">
+      <thead><tr><th></th><th>تطبيق مساعد تقني</th><th>مهارة Claude</th></tr></thead>
+      <tbody>
+        <tr><th>ما يحتاجه</th><td data-l="التطبيق">جهاز Windows فقط</td><td data-l="المهارة">اشتراك Claude وتطبيق Claude لسطح المكتب</td></tr>
+        <tr><th>طريقة العمل</th><td data-l="التطبيق">واجهة بأزرار وخطوات واضحة</td><td data-l="المهارة">تكتب ما تريد بالعربية: «أنشئ اختبارًا في شعبة 11266…»</td></tr>
+        <tr><th>مفتاح الإجابة</th><td data-l="التطبيق">تحدده في الملف أو بالضغط عليه</td><td data-l="المهارة">يقترحه Claude إن لم يكن في الملف، وتعتمده أنت</td></tr>
+        <tr><th>فحص الأخطاء</th><td data-l="التطبيق">الدرجات والمواعيد ونوع الأسئلة</td><td data-l="المهارة">الفحوص نفسها، ويلاحظ إن كانت الأسئلة من مادة غير الشعبة</td></tr>
+        <tr><th>الأنسب لـ</th><td data-l="التطبيق">العمل اليومي السريع على عدة شعب</td><td data-l="المهارة">الطلبات غير المعتادة واستخراج الأسئلة من الحقائب</td></tr>
+      </tbody>
+    </table>
+    <div class="dl">
+      <a class="btn btn-dark" href="https://github.com/kmasskmass-svg/taqni-assistant/releases/latest/download/TaqniAssistant.exe">تنزيل التطبيق (‎.exe)</a>
+      <a class="btn btn-ghost" href="downloads/tvtc-taqni-platform.skill" download>تنزيل المهارة (‎.skill)</a>
+    </div>
+  </div>
+</section>
+
+<style>
+.steps{list-style:none;margin:40px 0 0;padding:0;counter-reset:s;display:grid;gap:clamp(40px,5vw,64px)}
+.step{counter-increment:s;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:center}
+.step:nth-child(even) .shot{order:-1}
+.step .txt h3{font-size:clamp(24px,2.6vw,30px);display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.step .txt h3::before{content:counter(s,arabic-indic);flex:none;width:44px;height:44px;border-radius:50%;background:var(--board);color:#fff;display:grid;place-items:center;font-size:22px}
+.step .txt p{margin:0 0 10px;color:var(--ink2)}
+.step .txt ul{margin:0;padding-inline-start:20px;color:var(--ink2);display:grid;gap:4px}
+.step .txt b{color:var(--ink)}
+.shot{display:block;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 18px 40px -18px rgba(5,30,27,.4),0 0 0 1px rgba(0,0,0,.07);transition:box-shadow .15s}
+.shot:hover{box-shadow:0 24px 50px -18px rgba(5,30,27,.5),0 0 0 2px var(--amber)}
+.tip{background:var(--amber-soft);border-inline-start:4px solid var(--amber);border-radius:8px;padding:10px 14px;font-size:15px;color:var(--ink);margin-top:10px}
+@media(max-width:860px){.step{grid-template-columns:1fr}.step:nth-child(even) .shot{order:0}}
+</style>
+<section class="band" id="app">
+  <div class="wrap">
+    <p class="kicker">تطبيق مساعد تقني</p>
+    <h2>طريقة الاستخدام خطوة بخطوة</h2>
+    <p class="lead">الصور من وضع العرض ببيانات تجريبية. اضغط أي صورة لتكبيرها.</p>
+    <ol class="steps">
+      <li class="step">
+        <div class="txt"><h3>التنزيل والتشغيل</h3>
+          <p>نزّل <b>TaqniAssistant.exe</b> من زر التنزيل أعلى الصفحة، وانقر عليه مرتين. لا يحتاج تثبيتًا ولا برامج أخرى.</p>
+          <ul><li>إن ظهر تحذير <b>Windows protected your PC</b> فاضغط <b>More info</b> ثم <b>Run anyway</b>. يظهر لأن التطبيق غير موقّع رقميًّا.</li><li>أول تشغيل قد يستغرق 10 إلى 20 ثانية.</li></ul></div>
+        <a class="shot" href="img/01-start.webp" target="_blank" rel="noopener"><img src="img/01-start.webp" width="1440" height="900" alt="شاشة البداية في التطبيق قبل الاتصال بالمنصة"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>الاتصال بالمنصة</h3>
+          <p>اضغط <b>«اتصال بالمنصة»</b>، فتُفتح نافذة متصفح Edge خاصة بالتطبيق على صفحة الدخول الموحد.</p>
+          <ul><li>سجّل الدخول فيها بنفسك: البريد، ثم كلمة المرور، ثم رمز التحقق.</li><li>تظهر شعبك في الشريط الجانبي، ويضيء نورا «جلسة الدخول» و«القراءة السريعة».</li><li>يبقى الدخول محفوظًا، فلا يتكرر في كل مرة.</li></ul>
+          <p class="tip">التطبيق لا يرى كلمة مرورك ولا يحفظها. أنت تكتبها في صفحة Microsoft نفسها.</p></div>
+        <a class="shot" href="img/02-sections.webp" target="_blank" rel="noopener"><img src="img/02-sections.webp" width="1440" height="900" alt="الشعب في الشريط الجانبي بعد الاتصال، وأنوار الحالة مضاءة"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>اختر الشعبة ثم القسم</h3>
+          <p>اضغط رقم الشعبة، فتظهر أقسامها بطاقاتٍ عليها نوع القسم وما فيه. ثم اضغط القسم الذي تريد الرفع إليه.</p>
+          <ul><li><b>الاختبارات والواجبات:</b> اختبار أو واجب بأسئلة.</li><li><b>الفصول الافتراضية:</b> فصل في Teams.</li><li><b>بقية الأقسام:</b> رفع ملفات.</li></ul>
+          <p>إن أخطأ التطبيق في نوع القسم، غيّره من قائمة «نوع الرفع».</p></div>
+        <a class="shot" href="img/02-sections.webp" target="_blank" rel="noopener"><img src="img/02-sections.webp" width="1440" height="900" alt="بطاقات أقسام الشعبة ولكل بطاقة نوعها"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>أضف الأسئلة</h3>
+          <p>اختر نوع الأسئلة: <b>اختيار من متعدد وصح وخطأ</b>، أو <b>مقالي</b>، أو <b>الاثنان</b>. ثم:</p>
+          <ul><li>اسحب ملف Word إلى المربع، أو</li><li>اضغط «لصق نص» والصق الأسئلة بالصيغة الموضحة في <a href="#format">صيغة الأسئلة</a>.</li></ul></div>
+        <a class="shot" href="img/03-paste.webp" target="_blank" rel="noopener"><img src="img/03-paste.webp" width="1440" height="900" alt="حقل لصق الأسئلة وتحته شرح الصيغة المقبولة"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>راجع الإجابات</h3>
+          <p>تظهر الأسئلة والإجابة الصحيحة بالأخضر. السؤال المؤشَّر بالأحمر بلا إجابة، فاضغط على خياره الصحيح.</p>
+          <ul><li>تستطيع تغيير درجة أي سؤال من خانته.</li><li>السؤال المقالي تظهر تحته إجابته النموذجية، وتستطيع تعديلها.</li></ul></div>
+        <a class="shot" href="img/04-review.webp" target="_blank" rel="noopener"><img src="img/04-review.webp" width="1440" height="900" alt="قائمة الأسئلة والإجابات الصحيحة مظللة بالأخضر وسؤال مقالي بإجابته النموذجية"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>الإعدادات والفحوص</h3>
+          <p>املأ اسم الاختبار، وموعد الفتح والإغلاق، والمدة، والمحاولات، والدرجة النهائية، ودرجة النجاح. واختر الخلط والمتصفح الآمن.</p>
+          <p>قبل الإنشاء يفحص التطبيق: نوع الأسئلة، ومجموع الدرجات، ووقت من يبدأ متأخرًا. ثم تؤكد أن الأسئلة من مادة الشعبة.</p></div>
+        <a class="shot" href="img/06-checks.webp" target="_blank" rel="noopener"><img src="img/06-checks.webp" width="1440" height="900" alt="قائمة الفحوص قبل الإنشاء مع تنبيهات الدرجات والتوقيت"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>الإنشاء والتحقق</h3>
+          <p>اضغط <b>«إنشاء الاختبار مخفيًّا»</b>. في سجل العمل تتابع كل خطوة: الإنشاء، واستيراد الأسئلة، وإضافتها، والدرجة، والخلط.</p>
+          <p>في النهاية يعرض التطبيق جدولًا بالإعدادات <b>كما حفظتها المنصة</b>، والأخضر يعني مطابقتها لما طلبت. يبقى الاختبار مخفيًّا حتى تضغط <b>«إظهار للمتدربين»</b>.</p></div>
+        <a class="shot" href="img/07-result.webp" target="_blank" rel="noopener"><img src="img/07-result.webp" width="1440" height="900" alt="جدول الاختبار كما حفظته المنصة وزر إظهاره للمتدربين"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>فصل افتراضي في Teams</h3>
+          <p>من قسم «الفصول الافتراضية» اكتب عنوان المحاضرة، ثم اختر:</p>
+          <ul><li><b>إنشاء اجتماع جديد:</b> تُفتح نافذة المتصفح على نموذج المنصة، وفيه أداة Teams. اختر التاريخ والوقت واضغط إنشاء. يلتقط التطبيق الرابط ويحفظ النشاط.</li><li><b>لدي رابط اجتماع:</b> الصق رابطًا جاهزًا فيُنشأ النشاط مباشرة.</li></ul>
+          <p>بعد الإنشاء يظهر الرابط مع زر <b>«نسخ الرابط»</b> لترسله لمتدربيك.</p></div>
+        <a class="shot" href="img/08-teams.webp" target="_blank" rel="noopener"><img src="img/08-teams.webp" width="1440" height="900" alt="نموذج الفصل الافتراضي ورابط Teams الجاهز للنسخ"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>رفع ملفات</h3>
+          <p>في قسم «للتواصل» أو أي قسم آخر، اسحب ملفًا أو أكثر. كل ملف يصير نشاطًا مستقلًّا باسمه، أو بالاسم الذي تكتبه لملف واحد.</p>
+          <p>تبقى الملفات مخفية ما لم تفعّل «ظاهر للمتدربين فور الرفع»، وتستطيع إظهار كل ملف من النتيجة.</p></div>
+        <a class="shot" href="img/09-file.webp" target="_blank" rel="noopener"><img src="img/09-file.webp" width="1440" height="900" alt="رفع ملف إلى قسم في الشعبة ونتيجة الرفع"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>الأسماء والدرجات</h3>
+          <p>من تبويب «الدرجات والأسماء» اختر «الدرجات مع الأسماء» أو «الأسماء فقط»، وحدّد الشعب، ثم اضغط <b>«تنزيل ملف Excel»</b>.</p>
+          <ul><li>يُحفظ في <b>المستندات\مساعد تقني</b>، ومنه زر «إظهار في المجلد».</li><li>ورقة لكل شعبة من اليمين لليسار: الرقم التدريبي، ودرجة كل نشاط، وإجمالي المقرر، والمتوسطات.</li></ul></div>
+        <a class="shot" href="img/12-excel.webp" target="_blank" rel="noopener"><img src="img/12-excel.webp" width="1269" height="849" alt="ملف Excel الناتج: ورقة شعبة بأسماء المتدربين ودرجاتهم والمتوسط"></a>
+      </li>
+      <li class="step">
+        <div class="txt"><h3>من الحقيبة التدريبية</h3>
+          <p>هذا التبويب يفتح صفحة «مستخرج الأسئلة» على claude.ai. فيها ترفع الحقيبة وتختار الوحدة وعدد الأسئلة، فيكتب Claude الأسئلة محددة الإجابة.</p>
+          <p>تنزّل منها <b>نسخة المدرب (Word)</b>، ثم تسحبها في قسم الاختبارات أو الواجبات، ويكمل التطبيق الباقي. تحتاج حساب Claude.</p></div>
+        <a class="shot" href="img/11-bag.webp" target="_blank" rel="noopener"><img src="img/11-bag.webp" width="1440" height="900" alt="تبويب من الحقيبة التدريبية وخطواته"></a>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+.format{background:var(--board);color:#EAF2EF}
+.format h2{color:#fff}.format .kicker{color:var(--amber)}.format .lead{color:#C6DAD5}
+.fgrid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:28px;margin-top:30px;align-items:start}
+.code{background:#0A2E2B;border:1px solid #1F5A53;border-radius:12px;padding:20px 22px;font-size:17px;line-height:1.9;white-space:pre-wrap;margin:0;color:#F2F7F5;font-family:var(--ui)}
+.code .st{color:var(--amber);font-weight:700}.code .c{color:#7FA59E;font-size:14px}
+.rules{display:grid;gap:14px}
+.rule{background:#13564F;border-radius:12px;padding:16px 18px}
+.rule b{display:block;color:#fff;font-size:18px;margin-bottom:4px}
+.rule p{margin:0;font-size:15.5px;color:#D3E4DF}
+.rule code{background:#0A2E2B;border-radius:5px;padding:1px 7px;color:#F2F7F5;font-family:var(--ui)}
+@media(max-width:860px){.fgrid{grid-template-columns:1fr}}
+</style>
+<section class="band format" id="format">
+  <div class="wrap">
+    <p class="kicker">صيغة الأسئلة</p>
+    <h2>اكتب أسئلتك هكذا، في Word أو لصقًا</h2>
+    <p class="lead">نجمة قبل الخيار الصحيح، والمقالي إجابته النموذجية بين قوسين. هذا كل ما يلزم.</p>
+    <div class="fgrid">
+<pre class="code">1- تُحسب زكاة عروض التجارة بنسبة:
+أ- 2%
+<span class="st">*</span>ب- 2.5%
+ج- 5%
+د- 10%
+
+2- التكاليف الثابتة ثابتة في مجموعها ضمن المدى الملائم.
+<span class="st">*</span>أ- صح
+ب- خطأ
+
+3- عرّف التكاليف المختلطة. <span class="st">(</span>هي التكاليف التي تحتوي جزءًا ثابتًا وجزءًا متغيرًا<span class="st">)</span></pre>
+      <div class="rules">
+        <div class="rule"><b>اختيار من متعدد</b><p>رقم السؤال ثم شرطة <code>1-</code>، وتحته الخيارات كل خيار في سطر <code>أ-</code> <code>ب-</code> <code>ج-</code> <code>د-</code>، ونجمة قبل الصحيح <code>*ب-</code></p></div>
+        <div class="rule"><b>صح وخطأ</b><p>مثله بخيارين فقط: <code>أ- صح</code> و<code>ب- خطأ</code>، والنجمة قبل الصحيح.</p></div>
+        <div class="rule"><b>مقالي</b><p>السؤال ثم الإجابة النموذجية بين قوسين في آخره. يُصحَّح يدويًّا في المنصة، والإجابة تظهر لك أثناء التصحيح.</p></div>
+        <div class="rule"><b>درجة السؤال (اختياري)</b><p>بين قوسين قصيرين في بدايته: <code>4- (درجتان) …</code></p></div>
+        <a class="btn btn-amber" href="downloads/template-questions.docx" download>تنزيل نموذج Word جاهز</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.sk-grid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(24px,4vw,48px);margin-top:34px;align-items:start}
+.sk-steps{list-style:none;margin:0;padding:0;counter-reset:k;display:grid;gap:18px}
+.sk-steps li{counter-increment:k;display:grid;grid-template-columns:44px 1fr;gap:14px}
+.sk-steps li::before{content:counter(k,arabic-indic);width:40px;height:40px;border-radius:50%;background:var(--amber);color:#1E1A0E;display:grid;place-items:center;font-family:var(--disp);font-size:20px}
+.sk-steps h3{font-size:21px;margin:6px 0 4px}
+.sk-steps p{margin:0;color:var(--ink2)}
+.chat{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:18px;display:grid;gap:12px;position:sticky;top:84px}
+.chat .lbl{font-size:13px;color:var(--ink2);text-align:center}
+.msg{border-radius:14px;padding:12px 14px;font-size:15.5px;line-height:1.7;max-width:92%}
+.msg.me{background:var(--green-soft);justify-self:start;border-start-start-radius:4px}
+.msg.cl{background:#F2F4F3;justify-self:end;border-start-end-radius:4px}
+.msg b{color:var(--board)}
+.prompts{display:grid;gap:8px;margin-top:26px}
+.prompts h3{font-size:21px}
+.prompt{background:var(--sheet);border:1px solid var(--rule);border-inline-start:4px solid var(--board);border-radius:8px;padding:10px 14px;font-size:16px}
+@media(max-width:860px){.sk-grid{grid-template-columns:1fr}.chat{position:static}}
+</style>
+<section class="band" id="skill">
+  <div class="wrap">
+    <p class="kicker">مهارة Claude</p>
+    <h2>اطلب بكلامك، ويتولى Claude العمل على المنصة</h2>
+    <p class="lead">المهارة تعلّم Claude خطوات منصة تقني من دليل المدرب الرسمي ومن تجارب فعلية. يعمل Claude في متصفح داخل تطبيقه على جهازك، وتسجّل الدخول أنت.</p>
+    <div class="sk-grid">
+      <div>
+        <ol class="sk-steps">
+          <li><div><h3>ما تحتاجه</h3><p>اشتراك في Claude، و<b>تطبيق Claude لسطح المكتب</b> مفتوحًا على جهازك، لأن المهارة تستعمل المتصفح المدمج فيه.</p></div></li>
+          <li><div><h3>أضف المهارة</h3><p>نزّل ملف <b>tvtc-taqni-platform.skill</b>، ثم ارفعه من قسم المهارات (Skills) في إعدادات Claude. يتوقف توفر رفع المهارات على نوع حسابك.</p></div></li>
+          <li><div><h3>ابدأ المحادثة</h3><p>اكتب: <b>«افتح منصة تقني وأرني مقرراتي»</b>. يفتح Claude المنصة، وإن طُلب الدخول تسجّله أنت في نافذة المتصفح، فتظهر لك شعبك في جدول.</p></div></li>
+          <li><div><h3>اطلب ما تريد</h3><p>أرفق ملف الأسئلة واذكر الشعبة والمواعيد. يراجع Claude الإجابات معك، ويفحص الدرجات والتوقيت ومطابقة المادة للشعبة، ثم ينشئ ويعرض لك النتيجة.</p></div></li>
+          <li><div><h3>لا شيء يُنشر دون موافقتك</h3><p>ما يُنشأ يبقى مخفيًّا، ولا يُعدَّل أي درجة، ولا يُحذف أي نشاط، إلا بتأكيد صريح منك في المحادثة.</p></div></li>
+        </ol>
+        <div class="prompts">
+          <h3>أوامر جاهزة للنسخ</h3>
+          <div class="prompt">أنشئ اختبارًا قصيرًا في شعبة 11266 من الملف المرفق، يفتح اليوم ويغلق غدًا 11:59 مساءً، ساعة، محاولة واحدة، الدرجة 10.</div>
+          <div class="prompt">نزّل درجات كل شعبي في ملف Excel، كل شعبة في ورقة.</div>
+          <div class="prompt">ارفع ملف الخطة المرفق إلى قسم «للتواصل» في شعبة 11283 واتركه مخفيًّا.</div>
+          <div class="prompt">استخرج 20 سؤالًا محددة الإجابة من الوحدة الثانية في الحقيبة المرفقة.</div>
+        </div>
+      </div>
+      <div class="chat" aria-label="مثال على محادثة مع المهارة">
+        <p class="lbl">مثال على المحادثة</p>
+        <div class="msg me">أنشئ اختبار في شعبة 11293. اختبار قصير، يفتح اليوم ويغلق غدًا، ساعة، محاولة واحدة، الدرجة 10. (مرفق ملف Word)</div>
+        <div class="msg cl">قرأت الملف: <b>20 سؤال اختيار من متعدد</b> بلا إجابات محددة. اقترحت مفتاحًا للإجابة لتعتمده.<br>ولاحظت أن الأسئلة عن <b>سلوك التكاليف</b>، بينما شعبة 11293 هي <b>محاسبة الزكاة</b>. في أي شعبة أنشئ الاختبار؟</div>
+        <div class="msg me">محاسبة تكاليف – 11266</div>
+        <div class="msg cl">أنشأت الاختبار <b>مخفيًّا</b> في قسم «الاختبارات»، واستوردت الأسئلة العشرين، وضبطت الدرجة على 10. راجعت الإعدادات كما حفظتها المنصة فوجدتها مطابقة. اكتب «أظهره» متى أردت.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.safe{background:var(--sheet);border-block:1px solid var(--rule)}
+.safe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:28px}
+.safe-grid div{border-top:3px solid var(--board);padding-top:14px}
+.safe-grid h3{font-size:20px;margin-bottom:6px}
+.safe-grid p{margin:0;color:var(--ink2);font-size:16px}
+@media(max-width:760px){.safe-grid{grid-template-columns:1fr}}
+</style>
+<section class="band safe" id="safety">
+  <div class="wrap">
+    <p class="kicker">الأمان والخصوصية</p>
+    <h2>حسابك وبيانات متدربيك تبقى عندك</h2>
+    <div class="safe-grid">
+      <div><h3>كلمة المرور لك وحدك</h3><p>تسجّل الدخول بنفسك في صفحة Microsoft الرسمية. لا التطبيق ولا Claude يرى كلمة المرور أو يحفظها.</p></div>
+      <div><h3>لا نشر دون موافقتك</h3><p>كل اختبار أو واجب أو ملف يُنشأ مخفيًّا، ولا يظهر للمتدربين إلا بزر وتأكيد منك. والدرجات تُقرأ فقط ولا تُعدَّل.</p></div>
+      <div><h3>البيانات على جهازك</h3><p>ملفات الدرجات تُحفظ في جهازك فقط. والتطبيق لا يقبل اتصالًا إلا من جهازك نفسه، ولا يرسل بياناتك إلى أي خادم آخر.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.faq details{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:0 18px;margin-top:10px}
+.faq summary{cursor:pointer;font-weight:600;padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq summary::after{content:"+";font-size:22px;line-height:1;color:var(--board)}
+.faq details[open] summary::after{content:"−"}
+.faq details p{margin:0 0 16px;color:var(--ink2)}
+.faqs{max-width:880px;margin-top:26px}
+</style>
+<section class="band faq" id="faq">
+  <div class="wrap">
+    <p class="kicker">أسئلة شائعة</p>
+    <h2>قبل أن تسأل</h2>
+    <div class="faqs">
+      <details><summary>هل يعمل التطبيق على Mac؟</summary><p>الإصدار الجاهز لـ Windows فقط. المهارة تعمل على Mac من خلال تطبيق Claude لسطح المكتب.</p></details>
+      <details><summary>ظهر «جلسة الدخول غير قائمة» أو «عدد الشعب: 0»</summary><p>اضغط «اتصال بالمنصة»، وسجّل الدخول في نافذة Edge التي تظهر حتى تصل إلى صفحة My courses.</p></details>
+      <details><summary>نور «القراءة السريعة» لا يضيء</summary><p>هي واجهة داخلية في المنصة لقراءة الدرجات بسرعة، ولا علاقة لها بجوالك. إن لم تُضئ يعمل التطبيق كاملًا ويقرأ الدرجات من صفحة التقديرات.</p></details>
+      <details><summary>كيف أصحح الأسئلة المقالية؟</summary><p>من المنصة: صفحة الاختبار ← Results ← Manual grading. الإجابة النموذجية التي كتبتها بين القوسين تظهر لك بجانب إجابة المتدرب.</p></details>
+      <details><summary>غيّرت المنصة شكلها وتوقف شيء</summary><p>يعرض سجل العمل في التطبيق الخطوة التي توقفت والسبب. أرسل صورته لمعدّ الأداة ليُحدَّث التطبيق، ويصلك الإصدار الجديد من نفس رابط التنزيل.</p></details>
+      <details><summary>هل الأداة رسمية من المؤسسة؟</summary><p>لا. أداة مستقلة أعدّها مدرب لزملائه، وتعمل على المنصة بصلاحيات حسابك أنت فقط. يُستحسن سؤال مركز التدريب الإلكتروني في كليتك قبل الاستعمال المنتظم.</p></details>
+    </div>
+  </div>
+</section>
+
+<style>
+.foot{background:var(--board2);color:#AFC8C2;padding:46px 0;font-size:15px}
+.foot .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+.foot b{color:#fff;font-family:var(--disp);font-size:22px}
+.foot a{color:#EAF2EF}
+.foot .ctas{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<footer class="foot">
+  <div class="wrap">
+    <div><b>مساعد تقني</b><br>أداة مستقلة لمدربي الكليات التقنية، غير تابعة رسميًّا للمؤسسة العامة للتدريب التقني والمهني.<br><a href="https://github.com/kmasskmass-svg/taqni-assistant/releases">كل الإصدارات</a></div>
+    <div class="ctas">
+      <a class="btn btn-amber" href="https://github.com/kmasskmass-svg/taqni-assistant/releases/latest/download/TaqniAssistant.exe">تنزيل التطبيق</a>
+      <a class="btn btn-line" href="downloads/tvtc-taqni-platform.skill" download>تنزيل المهارة</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
