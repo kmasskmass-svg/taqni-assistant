@@ -129,6 +129,23 @@ def create_app(engine: Engine, demo: bool) -> Flask:
         return jsonify({"job": engine.submit("assignment", courseid=int(d["courseid"]), section=int(d["section"]),
                                              settings=d["settings"], files=files)})
 
+    @app.post("/api/resource")
+    def resource():
+        d = json.loads(request.form["data"])
+        files = [(f.filename, f.read()) for f in request.files.getlist("files") if f.filename]
+        if not files:
+            return jsonify({"error": "اختر ملفًا واحدًا على الأقل"}), 400
+        return jsonify({"job": engine.submit("resource", courseid=int(d["courseid"]), section=int(d["section"]),
+                                             settings=d["settings"], files=files)})
+
+    @app.post("/api/teams")
+    def teams():
+        d = request.json
+        url = (d["settings"].get("url") or "").strip()
+        if url and not url.startswith("https://teams.microsoft.com/"):
+            return jsonify({"error": "رابط Teams يجب أن يبدأ بـ https://teams.microsoft.com/"}), 400
+        return jsonify({"job": engine.submit("teams", courseid=int(d["courseid"]), section=int(d["section"]), settings=d["settings"])})
+
     @app.post("/api/grades")
     def grades():
         d = request.json
