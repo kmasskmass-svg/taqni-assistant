@@ -206,3 +206,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .bag-h{font-family:var(--display);font-size:22px;margin:0 0 6px}
 .bag-steps{margin:14px 0 0;padding-inline-start:22px;display:grid;gap:8px}
 a.btn{text-decoration:none;display:inline-block}
+
+.essay-ans{display:grid;gap:4px;margin:8px 36px 0 0;font-size:13px;color:var(--ink-2)}
+.essay-ans textarea{border:1.5px solid var(--rule);border-radius:var(--r-sm);padding:6px 10px;font-size:14px;color:var(--ink);background:#FAFBFA;resize:vertical}
+.fmt{margin:4px 0 10px;font-size:14px}.fmt summary{cursor:pointer;color:var(--board);font-weight:600}
+.fmt ul{margin:8px 0 0;padding-inline-start:20px;display:grid;gap:6px}
+.fmt code{background:#F1F5F3;border:1px solid var(--rule);border-radius:4px;padding:0 5px;font-family:inherit}
+@media (max-width:760px){.essay-ans{margin:8px 0 0}}

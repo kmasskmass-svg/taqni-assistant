@@ -74,7 +74,15 @@
               <span>أو اضغط لاختياره (‎.docx)</span>
             </label>
             <div class="paste" id="paste" hidden>
-              <textarea id="pasteText" rows="9" placeholder="1- نص السؤال&#10;أ- خيار   ب- خيار ✓   ج- خيار   د- خيار&#10;2- عبارة صح أو خطأ. ← صح"></textarea>
+              <textarea id="pasteText" rows="14" placeholder="1- نص السؤال&#10;أ- الخيار الأول&#10;*ب- الخيار الصحيح&#10;ج- الخيار الثالث&#10;د- الخيار الرابع&#10;2- عبارة صح أو خطأ&#10;*أ- صح&#10;ب- خطأ&#10;3- سؤال مقالي (الإجابة النموذجية بين قوسين)"></textarea>
+              <details class="fmt"><summary>الصيغة المقبولة</summary>
+                <ul>
+                  <li><b>اختيار من متعدد:</b> رقم السؤال ثم شرطة <code>1-</code>، وتحته الخيارات الأربعة كل خيار في سطر: <code>أ-</code> <code>ب-</code> <code>ج-</code> <code>د-</code>. ضع نجمة قبل الخيار الصحيح: <code>*ب-</code></li>
+                  <li><b>صح وخطأ:</b> مثله بخيارين: <code>أ- صح</code> و<code>ب- خطأ</code>، والنجمة قبل الصحيح.</li>
+                  <li><b>مقالي:</b> السؤال ثم الإجابة النموذجية بين قوسين في آخره: <code>4- عرّف التكاليف المختلطة. (التكاليف التي فيها جزء ثابت وجزء متغير)</code></li>
+                  <li><b>درجة السؤال (اختياري):</b> بين قوسين قصيرين في بدايته: <code>5- (درجتان) …</code></li>
+                </ul>
+              </details>
               <button class="btn btn-ghost" id="btnParseText">قراءة الأسئلة</button>
             </div>
             <div id="parseIssues" class="notes"></div>

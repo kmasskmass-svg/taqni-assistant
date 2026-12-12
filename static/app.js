@@ -135,23 +135,25 @@ function showParsed(res, source) {
 function renderQuestions() {
   const qs = S.questions;
   $("#keybar").hidden = !qs.length;
-  const missing = qs.filter(q => q.correct == null).length;
+  const missing = qs.filter(q => q.correct == null && q.kind !== "essay").length;
   const sum = totalMarks();
   $("#qSummary").textContent = qs.length ? `${AR(qs.length)} سؤالًا، مجموعها ${AR(fmt(sum))} درجة${missing ? `، و${AR(missing)} بلا إجابة` : ""}` : "";
   $("#qlist").innerHTML = qs.map((q, i) => `
-    <li class="q${q.correct == null ? " missing" : ""}" data-i="${i}">
+    <li class="q${q.correct == null && q.kind !== "essay" ? " missing" : ""}" data-i="${i}">
       <div class="q-top">
         <span class="q-n">${AR(i + 1)}</span>
         <span class="q-text">${esc(q.text)}</span>
-        <span class="q-kind">${q.kind === "truefalse" ? "صح أو خطأ" : "اختيار من متعدد"}</span>
+        <span class="q-kind">${q.kind === "truefalse" ? "صح أو خطأ" : q.kind === "essay" ? "مقالي" : "اختيار من متعدد"}</span>
         <input class="q-mark" type="number" min="0.25" step="0.25" value="${q.mark ?? ""}" placeholder="${fmt(markAll())}" aria-label="درجة السؤال ${i + 1}">
       </div>
       <ul class="opts">${q.options.map((o, j) => `<li><button class="opt${q.correct === j ? " right" : ""}" data-j="${j}"><b>${q.kind === "truefalse" ? "" : LET[j] + "-"}</b><span>${esc(o)}</span></button></li>`).join("")}</ul>
-      ${q.correct == null ? `<p class="q-warn">اضغط على الإجابة الصحيحة.</p>` : ""}
+      ${q.kind === "essay" ? `<label class="essay-ans"><span>الإجابة النموذجية (تظهر لك عند التصحيح)</span><textarea class="q-ans" rows="2">${esc(q.answer || "")}</textarea></label>` : q.correct == null ? `<p class="q-warn">اضغط على الإجابة الصحيحة.</p>` : ""}
     </li>`).join("");
   $$(".q").forEach(li => {
     const i = +li.dataset.i;
     $$(".opt", li).forEach(b => b.onclick = () => { S.questions[i].correct = +b.dataset.j; S.questions[i].warnings = []; renderQuestions(); });
+    const ans = $(".q-ans", li);
+    if (ans) ans.oninput = () => { S.questions[i].answer = ans.value; };
     $(".q-mark", li).onchange = e => { const v = parseFloat(e.target.value); S.questions[i].mark = isNaN(v) ? null : v; renderQuestions(); };
   });
   updateButtons(); renderChecks();
@@ -166,9 +168,11 @@ function renderChecks() {
   const qs = S.questions, max = parseFloat($("#qMax").value);
   if (!S.course) out.push(["bad", "اختر الشعبة من القائمة الجانبية."]);
   if (!qs.length) out.push(["bad", "لم تُضف أسئلة بعد."]);
-  const miss = qs.map((q, i) => q.correct == null ? i + 1 : 0).filter(Boolean);
+  const miss = qs.map((q, i) => q.correct == null && q.kind !== "essay" ? i + 1 : 0).filter(Boolean);
   if (miss.length) out.push(["bad", `أسئلة بلا إجابة صحيحة: ${miss.map(AR).join("، ")}.`]);
   else if (qs.length) out.push(["", `كل الأسئلة (${AR(qs.length)}) محددة الإجابة.`]);
+  const essays = qs.filter(q => q.kind === "essay");
+  if (essays.length) out.push(["warn", `${AR(essays.length)} ${essays.length > 2 ? "أسئلة مقالية" : "سؤال مقالي"}: تصحَّح يدويًّا في المنصة (Results ← Manual grading)، والإجابة النموذجية تظهر لك أثناء التصحيح.${essays.some(q => !q.answer) ? " بعضها بلا إجابة نموذجية." : ""}`]);
   if (qs.length && max) {
     const sum = totalMarks();
     if (Math.abs(sum - max) > 1e-9) out.push(["warn", `مجموع درجات الأسئلة ${AR(fmt(sum))} والدرجة النهائية ${AR(fmt(max))}: ستحوّل المنصة النتيجة تلقائيًّا، فيصير كل ${AR(fmt(markAll()))} درجة في السؤال = ${AR(fmt(markAll() * max / sum))} في النتيجة.`]);
